@@ -23,6 +23,8 @@ tags:
 
 <!-- more -->
 
+> 📌 **2026-11-30 更新**：项目新增了 **passkey 免密直接登录（首因素）**、**浏览器指纹记住用户名**（零信任 P4）、**上游地址格式校验**，本文已同步更新（见「零信任认证」「管理端」与「常见问题」）。
+
 ## 💡 项目简介
 
 `VentoSiteProxy` 面向个人与小团队的定位很明确：**一个二进制的 Nginx Proxy Manager 替代品**。管理端是 Web 界面，网关本身不依赖 nginx、不需要 Docker、没有 web 面板进程，拷一个静态二进制到目标机就能跑（musl 静态编译，不挑目标机 glibc 版本）。
@@ -71,6 +73,7 @@ tags:
 - 管理端独立端口，argon2id 密码 + JWT 登录；登录和全部增删改启停都写 JSONL 操作日志
 - **热重载**：管理端保存 = 内存 `ArcSwap` 即时生效 + 原子写回 `sites.yaml`；手工改文件则 2 秒内自动生效，解析失败时保留旧配置，服务不会挂
 - **零停机发布**：`--upgrade` 参数让新进程经 upgrade socket 接管旧进程的文件描述符，升级不中断流量
+- **上游地址格式校验**：站点/数据流的上游与监听地址保存时校验 `host:port`（或 `[IPv6]:port`）格式，非法直接 400 并给出中文提示；代理端对非法上游返回 502——防止 Pingora peer 解析 panic 带崩 worker、客户端收到空响应
 
 ![设置页](/images/ventositeproxy/4-settings.png)
 
@@ -79,7 +82,8 @@ tags:
 这是后面迭代的重点，默认关闭，在站点编辑弹窗的「认证」区按站点打开：
 
 - **身份源**：本地用户（SQLite 存储）或 **LDAP**（对接公司目录，服务账号 simple-bind + 用户绑定 + 组反向搜索，结果 TTL 缓存，故障可配 `stale` 或 `deny`）
-- **双因子**：TOTP 动态码或 **passkey（WebAuthn）** 二选一通过即签发会话
+- **两种登录方式**：① 密码 + 双因子——TOTP 动态码或 **passkey（WebAuthn）** 二选一通过即签发会话；② **passkey 免密直接登录（首因素）**——登录页有「🔑 通行密钥登录（免密码）」按钮，确认用户名后直接 WebAuthn 断言（`uv=required` 强制本人在场），通过即签发完整会话，全程不碰密码（LDAP 用户走服务账号查询，同样不消耗密码）
+- **浏览器指纹记住用户名（P4）**：登录页本地计算指纹（UA + 平台 + 屏幕 + 时区 + canvas 等，SHA-256，无 SubtleCrypto 时退化 FNV-1a），后端识别后预填用户名、按钮变为「一键通行密钥登录（免密码）」；每用户单槽，换设备自动覆盖旧记录。纯便利功能，**不替代任何认证因子**（WebAuthn `uv=required` 仍需用户手势），管理端可查询/清除某用户记住的指纹（记审计）
 - **会话制 SSO**：一次登录，所有启用认证的站点免登（`vsp_session` Cookie，HttpOnly）
 - **站点级 ACL**：`allowed_users` / `allowed_groups` 白名单，须命中其一；**两者皆空 = 谁都不允许**
 - **豁免路径** `exempt_paths`：登录页静态资源、健康检查、PWA manifest、favicon 这类浏览器自动请求的公开资源，配成 glob 后完全不经过认证直接透传
@@ -95,7 +99,7 @@ tags:
 - `tokio` 多线程运行时；`arc-swap` 做配置的原子热切换
 - `rusqlite`（bundled 编译，仅需 C 编译器）存本地用户与 MFA 因子
 - `ldap3`（纯 Rust、rustls）、`totp-rs`、`webauthn-rs`（纯 Rust，musl 静态友好）、`psl`（WebAuthn `rp_id` 推导 eTLD+1）
-- Web UI 是单文件 `index.html`，编译期 `include_str!` 内嵌进二进制——**没有前端构建流程，没有静态文件服务**
+- Web UI 是几个纯静态 HTML 页面（管理端 `index.html` + 认证页 `login.html` / `mfa.html` / `enroll.html`），全部编译期 `include_str!` 内嵌进二进制——**没有前端构建流程，没有静态文件服务**
 - release profile：`opt-level=3, lto=true, codegen-units=1, strip=symbols`
 
 ## 📝 安装与使用
@@ -169,10 +173,14 @@ A：passkey 是**设备本地凭据**，私钥存在注册设备的安全芯片�
 
 A：解析失败会保留旧配置继续服务，不会把网关打挂；管理端的保存路径和手工文件是同一份，改完 2 秒内自动生效。
 
+**Q：忘记密码了，还能不能登录？**
+
+A：能。只要账号已绑定 passkey，登录页直接点「🔑 通行密钥登录（免密码）」走首因素登录，全程不需要密码（passkey 断言要求 `uv=required`，必须本人在设备前验证）。如果这台浏览器之前登录成功过，指纹识别还会自动预填用户名、把按钮变成「一键通行密钥登录」。注意：passkey 是设备本地凭据，手机上绑定的在电脑上用不了，所以建议至少保留一个 TOTP 作为跨设备备份因子。
+
 ## 🔗 项目地址
 
 GitHub: [https://github.com/Ventorium/VentoSiteProxy](https://github.com/Ventorium/VentoSiteProxy)
 
 ## 🌟 结语
 
-`VentoSiteProxy` 解决的就是"想要 NPM 的易用性，但受不住 nginx 默认行为限制，还想要按站点认证"这个问题：流式转发、无 body 限制、按站点超时是原生行为，配置模型即能力，零信任认证（LDAP + TOTP + passkey + 站点 ACL + 空闲重验证）也已经落地并在跑。项目目前还在 `0.1.0` 阶段，属于"自用先跑起来、边用边磨"的状态，后续迭代看需求。如果你也在 NPM 的坑里挣扎，或者想给自己搭一个"登录才能进"的网关，欢迎看看。
+`VentoSiteProxy` 解决的就是"想要 NPM 的易用性，但受不住 nginx 默认行为限制，还想要按站点认证"这个问题：流式转发、无 body 限制、按站点超时是原生行为，配置模型即能力，零信任认证（LDAP + TOTP + passkey（含免密直接登录）+ 站点 ACL + 空闲重验证 + 浏览器指纹记住用户名）也已经落地并在跑。项目目前还在 `0.1.0` 阶段，属于"自用先跑起来、边用边磨"的状态，后续迭代看需求。如果你也在 NPM 的坑里挣扎，或者想给自己搭一个"登录才能进"的网关，欢迎看看。
