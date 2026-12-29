@@ -153,7 +153,7 @@ python3 hexo-rs/scripts/compare_site.py /tmp/official-routes.json /tmp/rust-rout
   3. 检查无 Gitment secret 泄露、冒烟验证 `--compat` 模式可正常生成；
   4. 打包并上传两份构建产物（`public.tar.gz` 网站包、`hexo-rs-x86_64-unknown-linux-gnu.tar.gz` 编译后的 Linux 二进制）到 GitHub Actions Artifacts；
   5. push 到 `master` 时通过 `peaceiris/actions-gh-pages` 将 `public/` 发布到 `gh-pages` 分支（仓库 GitHub Pages 已配置为从 `gh-pages` 根目录发布，分支为强制更新分支但本工作流不监听它，不会触发循环构建）。工作流使用内置 `GITHUB_TOKEN`，无需额外配置 secret。
-- **Netlify（当前 `blog.erguotou.me` 托管平台）**：仓库根新增了 `netlify.toml`，指定 `command = "bash hexo-rs/scripts/build-blog.sh public"`、`publish = "public"`。Netlify 构建镜像也是 Ubuntu Linux（大小写敏感），因此线上改进版会包含 223 个规范页面 + 6 个别名跳转页，且同样走 Rust 引擎构建。
+- **Vercel（当前 `blog.erguotou.me` 托管平台）**：经核实线上域名由 Vercel 构建发布（README 旧的 Netlify/Travis 徽章已同步替换为当前 GitHub Actions 徽章）。仓库根 `vercel.json` 指定 `"buildCommand": "bash hexo-rs/scripts/build-blog.sh public"`、`"outputDirectory": "public"`、`"framework": null`，使 Vercel 也使用同一个 Rust 脚本构建，而不是回退到默认 Hexo 构建。Vercel 构建环境同为大小写敏感的 Linux，因此线上改进版会包含 223 个规范页面 + 6 个别名跳转页（共 229 个 HTML）。
 - **本地使用 CI 同款脚本**：`bash hexo-rs/scripts/build-blog.sh [输出目录]`（不传参数时输出到 `public/`；脚本会在最后移除内部状态清单 `.hexo-rs-generated.json` 以保证发布目录干净；如需本地增量清理旧文件，可直接运行 `./hexo-rs/target/release/hexo-rs`）。
 
 ## 已知边界

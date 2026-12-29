@@ -1,5 +1,0 @@
-# Netlify build configuration: build the blog with the Rust engine (hexo-rs) instead of Node/Hexo.
-# Netlify's build image is Ubuntu Linux; build-blog.sh locates or installs a minimal Rust toolchain.
-[build]
-  command = "bash hexo-rs/scripts/build-blog.sh public"
-  publish = "public"

@@ -1,5 +1,4 @@
-![build-info](https://travis-ci.org/erguotou520/HexoBlog.svg)
-[![Netlify Status](https://api.netlify.com/api/v1/badges/51b3b9d2-581b-429f-bd2e-4b9f3da7c4c0/deploy-status)](https://app.netlify.com/sites/elastic-shockley-940ec0/deploys)
+[![Build & Deploy (hexo-rs)](https://github.com/erguotou520/HexoBlog/actions/workflows/build.yml/badge.svg)](https://github.com/erguotou520/HexoBlog/actions/workflows/build.yml)
 
 Hexo blog
 
@@ -25,4 +24,4 @@ cargo build --release --manifest-path hexo-rs/Cargo.toml
 
 - `master`：Rust 版博客引擎与站点源码；`legacy-hexo`：原 Node/Hexo 版备份分支。
 - `.github/workflows/build.yml`：push 到 `master` 时运行 Rust 测试，用 `hexo-rs` 打包网站与 Linux 二进制（GitHub Actions Artifacts），并将生成的 `public/` 部署到 `gh-pages` 分支。
-- `netlify.toml`：Netlify 也使用同一个 Rust 构建脚本（`hexo-rs/scripts/build-blog.sh`）生成并发布 `public/`。
+- `vercel.json`：线上站点（`blog.erguotou.me`，托管在 Vercel）也配置为使用同一个 Rust 构建脚本（`hexo-rs/scripts/build-blog.sh`）生成并发布 `public/`。
