@@ -4,27 +4,27 @@ logo: /images/favicon.png
 head:
     favicon: /images/favicon.png
     open_graph:
-        title: 
+        title:
         type: blog
-        url: 
-        image: 
-        site_name: 
-        author: 
-        description: 
-        twitter_card: 
-        twitter_id: 
-        twitter_site: 
-        google_plus: 
-        fb_admins: 
-        fb_app_id: 
+        url:
+        image:
+        site_name:
+        author:
+        description:
+        twitter_card:
+        twitter_id:
+        twitter_site:
+        google_plus:
+        fb_admins:
+        fb_app_id:
     structured_data:
-        title: 
-        description: 
-        url: 
-        author: 
-        image: 
-    meta: 
-    rss: 
+        title:
+        description:
+        url:
+        author:
+        image:
+    meta:
+    rss:
 navbar:
     menu:
         主页: /
@@ -70,7 +70,7 @@ widgets:
         location: China
         avatar: /images/avatar.jpg
         avatar_rounded: false
-        gravatar: 
+        gravatar:
         follow_link: http://github.com/erguotou520
         social_links:
             Github:
@@ -89,16 +89,16 @@ plugins:
     animejs: true
     back_to_top: true
     baidu_analytics:
-        tracking_id: 
+        tracking_id:
     busuanzi: false
     cnzz:
-        id: 
-        web_id: 
+        id:
+        web_id:
     gallery: true
-    google_analytics:
-        tracking_id: UA-81237576-1
+    google_analytics: false
+        # tracking_id: UA-81237576-1
     hotjar:
-        site_id: 
+        site_id:
     katex: false
     mathjax: false
     outdated_browser: true

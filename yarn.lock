@@ -1030,7 +1030,7 @@ bulma-stylus@0.8.0:
 
 bytes@3.1.2:
   version "3.1.2"
-  resolved "https://registry.yarnpkg.com/bytes/-/bytes-3.1.2.tgz#8b0beeb98605adf1b128fa4386403c009e0221a5"
+  resolved "https://registry.npmjs.org/bytes/-/bytes-3.1.2.tgz"
   integrity sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg==
 
 camel-case@^4.0.0, camel-case@^4.1.2:
@@ -1087,14 +1087,14 @@ commondir@^1.0.1:
 
 compressible@~2.0.18:
   version "2.0.18"
-  resolved "https://registry.yarnpkg.com/compressible/-/compressible-2.0.18.tgz#af53cca6b070d4c3c0750fbd77286a6d7cc46fba"
+  resolved "https://registry.npmjs.org/compressible/-/compressible-2.0.18.tgz"
   integrity sha512-AF3r7P5dWxL8MxyITRMlORQNaOA2IkAFaTr4k7BUumjPtRpGDTZpl0Pb1XCO6JeDCBdp126Cgs9sMxqSjgYyRg==
   dependencies:
     mime-db ">= 1.43.0 < 2"
 
 compression@^1.7.4:
   version "1.8.2"
-  resolved "https://registry.yarnpkg.com/compression/-/compression-1.8.2.tgz#781397127ae2da00c0c5f7c76bda5b2a9b32a49f"
+  resolved "https://registry.npmjs.org/compression/-/compression-1.8.2.tgz"
   integrity sha512-o8vI5RE5A6EVVOd9o41jKp41aJom+QTEO/Bx8MYNjexMo/Bv2WOjUfZr+aL0WnYSgymUy6zeguqLTsIhV0gMvQ==
   dependencies:
     bytes "3.1.2"
@@ -1135,7 +1135,7 @@ core-js-compat@^3.48.0:
 
 cross-spawn@^7.0.0, cross-spawn@^7.0.3:
   version "7.1.2"
-  resolved "https://registry.yarnpkg.com/cross-spawn/-/cross-spawn-7.1.2.tgz#3e2739b30512a074fd9d40681f087ec1dc961f43"
+  resolved "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz"
   integrity sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==
   dependencies:
     path-key "^3.1.0"
@@ -1388,7 +1388,7 @@ fs.realpath@^1.0.0:
 
 fsevents@~2.3.2:
   version "2.3.3"
-  resolved "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz"
+  resolved "https://registry.yarnpkg.com/fsevents/-/fsevents-2.3.3.tgz#cac6407785d03675a2a5e1a5305c697b347d90d6"
   integrity sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==
 
 function-bind@^1.1.2:
@@ -1857,9 +1857,9 @@ jsonparse@^1.3.1:
   integrity sha512-POQXvpdL69+CluYsillJ7SUhKvytYjW9vG/GKpnf+xP8UWgYEM/RaMzHHofbALDiKbbP1W8UEYmgGl39WkPZsg==
 
 keyword-extractor@latest:
-  version "0.3.0"
-  resolved "https://registry.npmjs.org/keyword-extractor/-/keyword-extractor-0.3.0.tgz"
-  integrity sha512-39YbwqCOqSXWpCZSrMyuSowtmxoeUsHj6/UIXtOMo6r6LU4dOqjeSz2Q6pXrn+sLnNAhRyW2Aq/Dy1sClKVc0Q==
+  version "0.3.3"
+  resolved "https://registry.npmmirror.com/keyword-extractor/-/keyword-extractor-0.3.3.tgz"
+  integrity sha512-jx2o1uuH+TeSB2MsOjrtgtFxlnDHb7Ot7FAAaNWja/SY64CxdBZH7aW32YvdadnBdOI+vslSAfZdW8VtCmeDsw==
 
 kind-of@^6.0.2:
   version "6.0.3"
@@ -1947,13 +1947,18 @@ markdown-it-emoji@^2.0.0:
 
 markdown-it-emoji@^3.1.0:
   version "3.1.0"
-  resolved "https://registry.npmjs.org/markdown-it-emoji/-/markdown-it-emoji-3.1.0.tgz"
+  resolved "https://registry.yarnpkg.com/markdown-it-emoji/-/markdown-it-emoji-3.1.0.tgz#67d9a601b6b2255e7e94d445e4e52e2165c31346"
   integrity sha512-NhmMEH2ywduD4Nty1E8uB5NqfLhAT1VR0dyvoJyStKOqCzbZmVdn/+8wj7zpDsb/fLBikpCPsWwxqKlvMmbz4g==
 
 markdown-it-footnote@^3.0.1:
   version "3.0.2"
   resolved "https://registry.npmmirror.com/markdown-it-footnote/download/markdown-it-footnote-3.0.2.tgz"
   integrity sha1-FXXuegk2SNTglqozOGsFjZKsi8E=
+
+markdown-it-footnote@^4.1.0:
+  version "4.1.0"
+  resolved "https://registry.yarnpkg.com/markdown-it-footnote/-/markdown-it-footnote-4.1.0.tgz#10cdb55cfa9202e3ffc46b227aa1a4e23fe165b8"
+  integrity sha512-k8Te+gc5NZgjTJvJQ9P26gGNaGD3YBmFdfJPdvvgLW5S4yoBAOH2FkLUzXkZQRLYi+5A+NnR2fCrv0w4Ozl4kQ==
 
 markdown-it-ins@^3.0.0:
   version "3.0.0"
@@ -2065,7 +2070,7 @@ moment@^2.29.1, moment@^2.29.4, moment@^2.30.1, moment@latest:
 
 morgan@^1.9.1:
   version "1.12.1"
-  resolved "https://registry.yarnpkg.com/morgan/-/morgan-1.12.1.tgz#a6b29a9db7edf55256c560a1ae614c1c03619217"
+  resolved "https://registry.npmjs.org/morgan/-/morgan-1.12.1.tgz"
   integrity sha512-tljKC0ex20AjO58Ob/eZ53JloycbVswbVNCHx6V6VLGzqt/w8dIynVGL0G8qVjNKwiA7sYSogCrN6QtJ82IV+g==
   dependencies:
     basic-auth "~2.0.1"
@@ -2086,7 +2091,7 @@ ms@2.1.3, ms@^2.1.3:
 
 negotiator@~0.6.4:
   version "0.6.4"
-  resolved "https://registry.yarnpkg.com/negotiator/-/negotiator-0.6.4.tgz#777948e2452651c570b712dd01c23e262713fff7"
+  resolved "https://registry.npmjs.org/negotiator/-/negotiator-0.6.4.tgz"
   integrity sha512-myRT3DiWPHqho5PrJaIRyaMv2kgYf0mUVgBNOYMuCH5Ki1yEiQaf/ZJuQ62nvpc44wL5WDbTX7yGJi1Neevw8w==
 
 nib@^1.2.0:
@@ -2249,6 +2254,11 @@ prismjs@^1.17.1, prismjs@^1.29.0:
   version "1.30.0"
   resolved "https://registry.npmjs.org/prismjs/-/prismjs-1.30.0.tgz"
   integrity sha512-DEvV2ZF2r2/63V+tK8hQvrR2ZGn10srHbXviTlcv7Kpzw8jWiNTqbVgjO3IY8RxrrOUF8VPMQQFysYYYv0YZxw==
+
+punycode@^2.3.1:
+  version "2.3.1"
+  resolved "https://registry.yarnpkg.com/punycode/-/punycode-2.3.1.tgz#027422e2faec0b25e1549c3e1bd8309b9133b6e5"
+  integrity sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==
 
 range-parser@~1.2.1:
   version "1.2.1"

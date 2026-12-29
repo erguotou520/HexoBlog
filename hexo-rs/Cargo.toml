@@ -1,0 +1,23 @@
+[package]
+name = "hexo-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Rust-native Hexo-compatible static site generator with an Icarus theme backend"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["clock"] }
+chrono-tz = "0.10"
+clap = { version = "4", features = ["derive"] }
+md5 = "0.7"
+percent-encoding = "2.3"
+regex = "1"
+rquickjs = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+url = "2"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
