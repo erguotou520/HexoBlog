@@ -165,9 +165,22 @@ fn disk_writer_only_cleans_manifest_files() {
     assert!(!out.join("stale").exists(), "empty parent dir pruned");
     assert!(out.join("user-keep.txt").is_file());
 
+    // On case-sensitive filesystems (e.g. Linux CI), improved mode also writes 6 tag alias
+    // redirect files which are likewise recorded in the manifest. `clean` must remove exactly
+    // the files listed in the manifest, and nothing else.
+    let manifest_before_clean: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(out.join(".hexo-rs-generated.json")).unwrap()
+    ).unwrap();
+    let listed: Vec<String> = manifest_before_clean["files"].as_array().unwrap()
+        .iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    assert!(listed.contains(&"index.html".to_string()));
+    assert!(listed.iter().all(|f| out.join(f).is_file()), "all manifest files exist before clean");
+
     let removed = clean_manifest_files(out).unwrap();
-    assert_eq!(removed, 1, "clean removes only index.html from manifest");
-    assert!(!out.join("index.html").exists());
+    assert_eq!(removed, listed.len(), "clean removes exactly all files in manifest");
+    for f in &listed {
+        assert!(!out.join(f).exists(), "manifest-listed file removed: {f}");
+    }
     assert!(out.join("user-keep.txt").is_file());
 }
 
