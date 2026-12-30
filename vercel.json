@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "bash hexo-rs/scripts/build-blog.sh public",
+  "installCommand": null,
   "outputDirectory": "public",
   "framework": null
 }
