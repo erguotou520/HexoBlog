@@ -53,11 +53,14 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Install Rust stable toolchain
+        # Linux 腿的工具链在容器内安装（见下方容器构建步），主机无需安装
+        if: runner.os != 'Linux'
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install target
         # macos-latest 是 Apple Silicon 机器，默认只装 host 的 aarch64 目标；
         # 交叉构建 x86_64-apple-darwin 需要显式安装对应 std（否则 E0463: can't find crate for `core`）。
+        if: runner.os != 'Linux'
         run: rustup target add ${{ matrix.target }}
 
       - name: Cache Cargo artifacts
@@ -65,35 +68,62 @@ jobs:
         with:
           workspaces: 'hexo-rs -> target'
 
-      - name: Install aarch64-linux cross toolchain
-        # rquickjs-sys 通过 cc 编译 QuickJS C 源码，交叉编译需要 aarch64 C 工具链
-        # 和交叉 libc 头文件（缺 libc6-dev-arm64-cross 时 gcc 会误用 host 的 /usr/include）。
-        if: runner.os == 'Linux' && matrix.target == 'aarch64-unknown-linux-gnu'
+      # Linux 两条腿统一在 ubuntu:20.04 容器内构建（glibc 2.31 链接）：
+      # 宿主 ubuntu-latest 的 glibc 2.39 会引入 GLIBC_2.35+ 符号，Vercel 构建镜像
+      # （glibc 2.31）加载不了；容器内 apt 装交叉工具链 + rustup 装 stable 工具链，
+      # x86_64 腿顺带在容器内跑测试，strip 与打包也在容器内完成。
+      - name: Build, test and package in glibc 2.31 container
+        if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross
-          rustup target add aarch64-unknown-linux-gnu
-
-      - name: Run tests (linux x86_64 only)
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: cargo test --release --manifest-path hexo-rs/Cargo.toml
-
-      - name: Build (native)
-        if: matrix.target != 'aarch64-unknown-linux-gnu'
-        run: cargo build --release --target ${{ matrix.target }} --manifest-path hexo-rs/Cargo.toml
-
-      - name: Build (aarch64-linux cross)
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
-        run: cargo build --release --target aarch64-unknown-linux-gnu --manifest-path hexo-rs/Cargo.toml
-        env:
-          CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
-          AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
-          # rustc 链接时默认用宿主 cc，且会传 AArch64 专属的 -mfix-cortex-a53-843419，
-          # x86_64 gcc 不认；必须显式指定交叉链接器（交叉 gcc 原生支持该 erratum 标志）。
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          set -euo pipefail
+          cat > /tmp/hexo-rs-container-build.sh <<'SCRIPT'
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          TARGET="$1"
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            curl ca-certificates build-essential pkg-config
+          if [ "$TARGET" = "aarch64-unknown-linux-gnu" ]; then
+            apt-get install -y --no-install-recommends \
+              gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross
+          fi
+          curl --proto =https --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain stable
+          . "$HOME/.cargo/env"
+          rustup target add "$TARGET"
+          if [ "$TARGET" = "aarch64-unknown-linux-gnu" ]; then
+            export CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
+            export AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar
+            # rustc 链接时默认用宿主 cc，且会传 AArch64 专属的 -mfix-cortex-a53-843419，
+            # x86_64 gcc 不认；必须显式指定交叉链接器（交叉 gcc 原生支持该 erratum 标志）。
+            export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
+          else
+            cargo test --release --manifest-path Cargo.toml
+          fi
+          cargo build --release --target "$TARGET" --manifest-path Cargo.toml
+          VERSION="${TAG_NAME#hexo-rs-v}"
+          BIN="target/$TARGET/release/hexo-rs"
+          test -f "$BIN"
+          STRIP=strip
+          if [ "$TARGET" = "aarch64-unknown-linux-gnu" ]; then
+            STRIP=aarch64-linux-gnu-strip
+          fi
+          "$STRIP" "$BIN"
+          mkdir -p dist pkg
+          cp "$BIN" pkg/hexo-rs
+          tar -czf "dist/hexo-rs-${VERSION}-$TARGET.tar.gz" -C pkg hexo-rs
+          ls -lh dist/
+          SCRIPT
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/hexo-rs \
+            -v /tmp/hexo-rs-container-build.sh:/container-build.sh:ro \
+            -e CARGO_TARGET_DIR=/workspace/hexo-rs/target \
+            -e TAG_NAME="$TAG_NAME" \
+            ubuntu:20.04 \
+            bash /container-build.sh "${{ matrix.target }}"
 
       - name: Package (unix)
-        if: runner.os != 'Windows'
+        if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail

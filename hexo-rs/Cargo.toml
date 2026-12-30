@@ -1,6 +1,6 @@
 [package]
 name = "hexo-rs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Rust-native Hexo-compatible static site generator with an Icarus theme backend"
 
