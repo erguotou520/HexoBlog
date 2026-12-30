@@ -1,0 +1,165 @@
+name: Release hexo-rs
+
+# 将 hexo-rs（Rust 版 Hexo 静态站点引擎）编译为多平台二进制并发布到 GitHub Releases。
+#
+# 触发方式：
+#   1. 推送 hexo-rs-v* 格式的 tag（tag 名即发布版本，如 hexo-rs-v0.1.0），CI 自动建 Release；
+#   2. 在 Actions 页面手动触发（workflow_dispatch），可选输入 tag 名；留空则用当前提交 SHA 作 tag。
+#
+# 与 build.yml 的分工：build.yml 负责「构建站点 + 部署 gh-pages」，本工作流只负责「发布二进制」。
+
+on:
+  push:
+    tags:
+      - 'hexo-rs-v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag 名（不存在则创建）；留空则使用当前提交 SHA'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hexo-rs-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # tag push 时用 tag 名；手动触发时用输入值，留空退回当前提交 SHA。
+  TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.tag_name || github.sha) || github.ref_name }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'hexo-rs -> target'
+
+      - name: Install aarch64-linux cross toolchain
+        # rquickjs-sys 通过 cc 编译 QuickJS C 源码，交叉编译需要 aarch64 C 工具链。
+        if: runner.os == 'Linux' && matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+          rustup target add aarch64-unknown-linux-gnu
+
+      - name: Run tests (linux x86_64 only)
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: cargo test --release --manifest-path hexo-rs/Cargo.toml
+
+      - name: Build (native)
+        if: matrix.target != 'aarch64-unknown-linux-gnu'
+        run: cargo build --release --target ${{ matrix.target }} --manifest-path hexo-rs/Cargo.toml
+
+      - name: Build (aarch64-linux cross)
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: cargo build --release --target aarch64-unknown-linux-gnu --manifest-path hexo-rs/Cargo.toml
+        env:
+          CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+          AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
+
+      - name: Package (unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${TAG_NAME#hexo-rs-v}"
+          BIN="hexo-rs/target/${{ matrix.target }}/release/hexo-rs"
+          test -f "$BIN"
+          strip "$BIN"
+          mkdir -p dist pkg
+          cp "$BIN" pkg/hexo-rs
+          tar -czf "dist/hexo-rs-${VERSION}-${{ matrix.target }}.tar.gz" -C pkg hexo-rs
+          ls -lh dist/
+
+      - name: Package (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $Version = $env:TAG_NAME -replace '^hexo-rs-v', ''
+          $Bin = "hexo-rs/target/${{ matrix.target }}/release/hexo-rs.exe"
+          if (-not (Test-Path $Bin)) { throw "binary not found: $Bin" }
+          New-Item -ItemType Directory -Force -Path dist, pkg | Out-Null
+          Copy-Item $Bin pkg/hexo-rs.exe
+          Compress-Archive -Path pkg/hexo-rs.exe -DestinationPath "dist/hexo-rs-$Version-${{ matrix.target }}.zip"
+          Get-ChildItem dist/ | Format-Table Name, Length
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download binary artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Resolve version from tag
+        run: echo "VERSION=${TAG_NAME#hexo-rs-v}" >> "$GITHUB_ENV"
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd dist
+          sha256sum hexo-rs-*.tar.gz hexo-rs-*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: hexo-rs ${{ env.VERSION }}
+          files: |
+            dist/*
+          body: |
+            hexo-rs：Hexo 7.3.0 静态站点引擎的 Rust 原生重写（本博客 Icarus 主题 + Insight 搜索 + 全部 Markdown 插件）。构建运行时无需 Node / Hexo。
+
+            ## 用法
+
+            ```bash
+            ./hexo-rs                   # 改进模式，输出到 _config.yml 的 public_dir
+            ./hexo-rs --compat -o out   # 兼容模式，复刻旧版 Hexo 行为
+            ./hexo-rs clean -o out      # 只清理清单中记录的文件
+            ```
+
+            ## 校验
+
+            ```bash
+            sha256sum -c SHA256SUMS.txt   # Windows: Get-FileHash
+            ```
+
+            文档：https://github.com/erguotou520/HexoBlog/blob/master/hexo-rs/README.md
