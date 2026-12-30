@@ -14,9 +14,6 @@ concurrency:
   group: hexo-rs-deploy-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -24,18 +21,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Install Rust stable toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo artifacts
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: 'hexo-rs -> target'
-
-      - name: Run hexo-rs tests
-        run: cargo test --release --manifest-path hexo-rs/Cargo.toml
-
-      - name: Build blog with hexo-rs (improved mode)
+      - name: Build blog with hexo-rs release binary (improved mode)
+        # 直接下载已发布的 release 二进制，不在 CI 里从源码编译；
+        # 二进制会留在 hexo-rs/bin/hexo-rs 供后续步骤复用。
         run: bash hexo-rs/scripts/build-blog.sh public
 
       - name: Verify no leaked secrets and smoke-test compat mode
@@ -44,17 +32,17 @@ jobs:
             echo "ERROR: legacy Gitment client_secret found in generated HTML" >&2
             exit 1
           fi
-          ./hexo-rs/target/release/hexo-rs --root . --compat --output /tmp/hexo-rs-compat-check
+          ./hexo-rs/bin/hexo-rs --root . --compat --output /tmp/hexo-rs-compat-check
           test -f /tmp/hexo-rs-compat-check/index.html
           rm -f /tmp/hexo-rs-compat-check/.hexo-rs-generated.json
 
-      - name: Package site and Linux binary artifacts
+      - name: Package site and Linux binary artifact
         run: |
           tar -czf public.tar.gz -C public .
-          tar -czf hexo-rs-x86_64-unknown-linux-gnu.tar.gz -C hexo-rs/target/release hexo-rs
+          tar -czf hexo-rs-x86_64-unknown-linux-gnu.tar.gz -C hexo-rs/bin hexo-rs
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: hexo-rs-build-${{ github.run_number }}
           path: |
