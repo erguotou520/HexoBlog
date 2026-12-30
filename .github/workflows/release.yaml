@@ -88,6 +88,9 @@ jobs:
         env:
           CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
           AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
+          # rustc 链接时默认用宿主 cc，且会传 AArch64 专属的 -mfix-cortex-a53-843419，
+          # x86_64 gcc 不认；必须显式指定交叉链接器（交叉 gcc 原生支持该 erratum 标志）。
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
 
       - name: Package (unix)
         if: runner.os != 'Windows'
