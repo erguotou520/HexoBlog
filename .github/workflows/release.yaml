@@ -55,17 +55,23 @@ jobs:
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Install target
+        # macos-latest 是 Apple Silicon 机器，默认只装 host 的 aarch64 目标；
+        # 交叉构建 x86_64-apple-darwin 需要显式安装对应 std（否则 E0463: can't find crate for `core`）。
+        run: rustup target add ${{ matrix.target }}
+
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: 'hexo-rs -> target'
 
       - name: Install aarch64-linux cross toolchain
-        # rquickjs-sys 通过 cc 编译 QuickJS C 源码，交叉编译需要 aarch64 C 工具链。
+        # rquickjs-sys 通过 cc 编译 QuickJS C 源码，交叉编译需要 aarch64 C 工具链
+        # 和交叉 libc 头文件（缺 libc6-dev-arm64-cross 时 gcc 会误用 host 的 /usr/include）。
         if: runner.os == 'Linux' && matrix.target == 'aarch64-unknown-linux-gnu'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross
           rustup target add aarch64-unknown-linux-gnu
 
       - name: Run tests (linux x86_64 only)
@@ -91,7 +97,12 @@ jobs:
           VERSION="${TAG_NAME#hexo-rs-v}"
           BIN="hexo-rs/target/${{ matrix.target }}/release/hexo-rs"
           test -f "$BIN"
-          strip "$BIN"
+          # aarch64 交叉腿用交叉 binutils 的 strip（host 的 strip 不认识 aarch64 ELF）。
+          STRIP=strip
+          if [ "${{ matrix.target }}" = "aarch64-unknown-linux-gnu" ]; then
+            STRIP=aarch64-linux-gnu-strip
+          fi
+          "$STRIP" "$BIN"
           mkdir -p dist pkg
           cp "$BIN" pkg/hexo-rs
           tar -czf "dist/hexo-rs-${VERSION}-${{ matrix.target }}.tar.gz" -C pkg hexo-rs
@@ -111,7 +122,7 @@ jobs:
           Get-ChildItem dist/ | Format-Table Name, Length
 
       - name: Upload binary artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: release-${{ matrix.target }}
           path: dist/*
@@ -123,7 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download binary artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           pattern: release-*
           path: dist
