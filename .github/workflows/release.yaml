@@ -109,10 +109,11 @@ jobs:
             STRIP=aarch64-linux-gnu-strip
           fi
           "$STRIP" "$BIN"
-          mkdir -p dist pkg
+          # dist 建在仓库根（=GITHUB_WORKSPACE/dist），upload-artifact 按根目录解析路径。
+          mkdir -p ../dist pkg
           cp "$BIN" pkg/hexo-rs
-          tar -czf "dist/hexo-rs-${VERSION}-$TARGET.tar.gz" -C pkg hexo-rs
-          ls -lh dist/
+          tar -czf "../dist/hexo-rs-${VERSION}-$TARGET.tar.gz" -C pkg hexo-rs
+          ls -lh ../dist/
           SCRIPT
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/hexo-rs \
@@ -121,6 +122,10 @@ jobs:
             -e TAG_NAME="$TAG_NAME" \
             ubuntu:20.04 \
             bash /container-build.sh "${{ matrix.target }}"
+
+      - name: Build (native)
+        if: runner.os != 'Linux'
+        run: cargo build --release --target ${{ matrix.target }} --manifest-path hexo-rs/Cargo.toml
 
       - name: Package (unix)
         if: runner.os == 'macOS'
