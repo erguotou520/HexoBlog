@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>个人项目[my-jev]：复刻 JEV 的毫秒级文本判断服务，从立项到 API 上线的全过程 - 云帆在途</title><link rel="manifest" href="/manifest.json"><meta name="application-name" content="云帆在途"><meta name="msapplication-TileImage" content="/images/favicon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="云帆在途"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="description" content="背景：我想复刻的东西是什么 最近看到一个叫 JEV 的产品（TypeSafe 出品），它做的事很有意思：给定一段共享上下文（state）和一组问题，一次性返回所有问题的判别结果——不是生成式地一个一个写答案，而是&amp;quot;判断&amp;quot;。官方宣称比传统 LLM 工作流快 193.6×、便宜 444.6×。 它的几个可观察行为很吸引我：  没有首 token 等待：判别类任务不需要等自回归解码出"><meta property="og:type" content="blog"><meta property="og:title" content="个人项目[my-jev]：复刻 JEV 的毫秒级文本判断服务，从立项到 API 上线的全过程"><meta property="og:url" content="https://blog.erguotou.me/my-jev-full-journey.html"><meta property="og:site_name" content="云帆在途"><meta property="og:description" content="背景：我想复刻的东西是什么 最近看到一个叫 JEV 的产品（TypeSafe 出品），它做的事很有意思：给定一段共享上下文（state）和一组问题，一次性返回所有问题的判别结果——不是生成式地一个一个写答案，而是&amp;quot;判断&amp;quot;。官方宣称比传统 LLM 工作流快 193.6×、便宜 444.6×。 它的几个可观察行为很吸引我：  没有首 token 等待：判别类任务不需要等自回归解码出"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://blog.erguotou.me/img/og_image.png"><meta property="article:published_time" content="2026-09-21T10:00:00.000Z"><meta property="article:author" content="二锅头"><meta property="article:tag" content="我开发的"><meta property="article:tag" content="LLM"><meta property="article:tag" content="推理部署"><meta property="article:tag" content="蒸馏"><meta property="twitter:card" content="summary"><meta property="twitter:image:src" content="https://blog.erguotou.me/img/og_image.png"><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","mainEntityOfPage":{"@type":"WebPage","@id":"https://blog.erguotou.me/my-jev-full-journey.html"},"headline":"个人项目[my-jev]：复刻 JEV 的毫秒级文本判断服务，从立项到 API 上线的全过程","image":["https://blog.erguotou.me/img/og_image.png"],"datePublished":"2026-09-21T10:00:00.000Z","author":{"@type":"Person","name":"二锅头"},"publisher":{"@type":"Organization","name":"云帆在途","logo":{"@type":"ImageObject","url":"https://blog.erguotou.me/images/favicon.png"}},"description":"背景：我想复刻的东西是什么 最近看到一个叫 JEV 的产品（TypeSafe 出品），它做的事很有意思：给定一段共享上下文（state）和一组问题，一次性返回所有问题的判别结果——不是生成式地一个一个写答案，而是&quot;判断&quot;。官方宣称比传统 LLM 工作流快 193.6×、便宜 444.6×。 它的几个可观察行为很吸引我：  没有首 token 等待：判别类任务不需要等自回归解码出"}</script><link rel="canonical" href="https://blog.erguotou.me/my-jev-full-journey.html"><link rel="alternate" href="/atom.xml" title="云帆在途" type="application/atom+xml"><link rel="icon" href="/images/favicon.png"><link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/5.9.0/css/all.min.css"><link data-pjax rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/highlight.js/11.7.0/styles/atom-one-light.min.css"><link rel="stylesheet" href="https://fonts.loli.net/css2?family=Ubuntu:wght@400;600&amp;family=Source+Code+Pro"><link data-pjax rel="stylesheet" href="/css/default.css"><style>body>.footer,body>.navbar,body>.section{opacity:0}</style><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/lightgallery/1.10.0/css/lightgallery.min.css"><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/justifiedGallery/3.8.1/css/justifiedGallery.min.css"><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/outdated-browser/1.1.5/outdatedbrowser.min.css"><style>.pace{-webkit-pointer-events:none;pointer-events:none;-webkit-user-select:none;-moz-user-select:none;user-select:none}.pace-inactive{display:none}.pace .pace-progress{background:#3273dc;position:fixed;z-index:2000;top:0;right:100%;width:100%;height:2px}</style><script src="https://cdnjs.loli.net/ajax/libs/pace/1.2.4/pace.min.js"></script><!-- hexo injector head_end start --><script>
+  (function () {
+      function switchTab() {
+          if (!location.hash) {
+            return;
+          }
+
+          const id = '#' + CSS.escape(location.hash.substring(1));
+          const $tabMenu = document.querySelector(`.tabs a[href="${id}"]`);
+          if (!$tabMenu) {
+            return;
+          }
+
+          const $tabMenuContainer = $tabMenu.parentElement.parentElement;
+          Array.from($tabMenuContainer.children).forEach($menu => $menu.classList.remove('is-active'));
+          Array.from($tabMenuContainer.querySelectorAll('a'))
+              .map($menu => document.getElementById($menu.getAttribute("href").substring(1)))
+              .forEach($content => $content.classList.add('is-hidden'));
+
+          if ($tabMenu) {
+              $tabMenu.parentElement.classList.add('is-active');
+          }
+          const $activeTab = document.querySelector(id);
+          if ($activeTab) {
+              $activeTab.classList.remove('is-hidden');
+          }
+      }
+      switchTab();
+      window.addEventListener('hashchange', switchTab, false);
+  })();
+  </script><!-- hexo injector head_end end --><meta name="generator" content="Hexo 7.3.0"></head><body class="is-2-column"><nav class="navbar navbar-main"><div class="container navbar-container"><div class="navbar-brand justify-content-center"><a class="navbar-item navbar-logo" href="/"><img src="/images/favicon.png" alt="云帆在途" height="28"></a></div><div class="navbar-menu"><div class="navbar-start"><a class="navbar-item" href="/">主页</a><a class="navbar-item" href="/archives">文章</a><a class="navbar-item" href="/tags">标签</a></div><div class="navbar-end"><a class="navbar-item search" title="搜索" href="javascript:;"><i class="fas fa-search"></i></a></div></div></div></nav><section class="section"><div class="container"><div class="columns"><div class="column order-2 column-main is-8-tablet is-8-desktop is-8-widescreen"><div class="card"><article class="card-content article" role="article"><div class="article-meta is-size-7 is-uppercase level is-mobile"><div class="level-left"><span class="level-item"><time dateTime="2026-09-21T10:00:00.000Z" title="9/21/2026, 6:00:00 PM">2026-09-21</time>发表</span><span class="level-item">32 分钟读完 (大约4847个字)</span></div></div><h1 class="title is-3 is-size-4-mobile">个人项目[my-jev]：复刻 JEV 的毫秒级文本判断服务，从立项到 API 上线的全过程</h1><div class="content"><h2 id="背景：我想复刻的东西是什么">背景：我想复刻的东西是什么</h2>
+<p>最近看到一个叫 <code>JEV</code> 的产品（TypeSafe 出品），它做的事很有意思：<strong>给定一段共享上下文（state）和一组问题，一次性返回所有问题的判别结果</strong>——不是生成式地一个一个写答案，而是&quot;判断&quot;。官方宣称比传统 LLM 工作流快 193.6×、便宜 444.6×。</p>
+<p>它的几个可观察行为很吸引我：</p>
+<ul>
+<li><strong>没有首 token 等待</strong>：判别类任务不需要等自回归解码出第一个 token，单次前向就能出结果；</li>
+<li><strong>零非法选项</strong>：输出只可能是你声明的候选之一，不会&quot;幻觉&quot;出一个没提供的选项；</li>
+<li><strong>多问共享 state</strong>：同一上下文下的一堆问题摊薄 prefill 成本，问得越多越划算。</li>
+</ul>
+<p>但 TypeSafe 没公开它的架构、参数量、训练数据，那套 RLCD 也摸不到。所以我的目标定得很实际：<strong>复刻它的可观察能力和工程效果，不复刻它没公开的内部实现</strong>。本文记录这条路的完整过程——立项、调研、基线、一路踩坑、对比 benchmark、蒸馏、写 API、上线，所有数字都可复现。</p>
+<p>内网主机名/IP 等敏感信息一律隐去（下文用&quot;GPU 验收机&quot;指代），仓库代码见文末。</p>
+<span id="more"></span>
+<h2 id="最终结论一览">最终结论一览</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>最终模型</td>
+<td><code>Qwen2.5-1.5B-Instruct</code> + LoRA 蒸馏（KD student，bf16 3.9GB）</td>
+</tr>
+<tr>
+<td>质量</td>
+<td>冻结中英双语私有测试集 108 题 <strong>99.07%</strong>（7B 级精度）</td>
+</tr>
+<tr>
+<td>延迟</td>
+<td>生产形态 <strong>5.25ms/问</strong>（3B teacher 的 63%、7B 的 ~30%）</td>
+</tr>
+<tr>
+<td>同协议对标</td>
+<td>21 问/请求 <strong>148ms</strong>，约 6.9× 于 SemIf（Qwen3.5-4B 官方 1023ms）</td>
+</tr>
+<tr>
+<td>结构保证</td>
+<td>判别零非法选项（argmax ⊆ 声明选项）+ 无自回归/首 token 等待</td>
+</tr>
+<tr>
+<td>交付形态</td>
+<td>JEV 兼容 API 服务（<code>POST /v1/decide</code>，换 base URL 即用），E2E 全过</td>
+</tr>
+</tbody>
+</table>
+<h2 id="一、立项：先想清楚-复刻什么">一、立项：先想清楚&quot;复刻什么&quot;</h2>
+<h3 id="1-1-调研：JEV-能观察到的行为">1.1 调研：JEV 能观察到的行为</h3>
+<p>调研阶段（<code>docs/01-research.md</code>）把 JEV、同路线开源项目 <code>SemIf</code>/<code>OpenJEV</code> 和社区猜测都翻了一遍。能确证的&quot;可观察行为&quot;就三条：</p>
+<ol>
+<li><strong>单次前向出判别结果</strong>，不走自回归解码 → 没有首 token 等待，延迟结构上和生成式不同；</li>
+<li><strong>输出被约束在声明候选内</strong> → 官方口径是&quot;结构上不可能输出未提供的选项&quot;；</li>
+<li><strong>多问共享 state</strong> → 同一上下文下 N 个问题的延迟不是 N 倍，prefill 只做一次。</li>
+</ol>
+<p>JEV 官方的&quot;193.6×/444.6×&quot;是厂商声明，没给复现方式，没法当工程目标。真正可对标的是 <code>SemIf</code>：同一条 direct-logit 路线（单次前向读判别位 logits），官方在<strong>同一张 RTX 3090</strong> 上报告过数据——21 个二分类问题共享 state，Qwen3.5-4B 要 <strong>1023ms/请求</strong>。这就是我的速度锚点。</p>
+<h3 id="1-2-技术路线：decoder-直读-logits，不碰-encoder">1.2 技术路线：decoder 直读 logits，不碰 encoder</h3>
+<p>候选路线有两条：</p>
+<ul>
+<li><strong>decoder LM 直读判别位 logits</strong>（direct-logit）：在 prompt 末尾加&quot;答案：&quot;，看下一个 token 在候选标签上的 logits，argmax 出答案；</li>
+<li><strong>蒸馏到小 encoder/cross-encoder</strong>：把判别能力压进 100M–500M 的专用模型。</li>
+</ul>
+<p>第一条路线当天就能跑基线，而且<strong>结构上天然满足零非法选项</strong>（argmax 只在声明选项的 token 上比）；第二条是长期优化方向。立项决策：<strong>先用路线一走通全链路，路线二作为 sub-ms 的后续选项</strong>（见 <code>docs/02-project-plan.md</code>）。</p>
+<h3 id="1-3-验收标准（四条，全部要过）">1.3 验收标准（四条，全部要过）</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>验收项</th>
+<th>门槛</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>①</td>
+<td>质量</td>
+<td>冻结私有测试集准确率 &gt; 90%</td>
+</tr>
+<tr>
+<td>②</td>
+<td>零非法选项</td>
+<td>判别结果必须 ⊆ 声明候选（结构性 + 测试固化）</td>
+</tr>
+<tr>
+<td>③</td>
+<td>延迟</td>
+<td>毫秒级（目标 5ms/问，生产形态）</td>
+</tr>
+<tr>
+<td>④</td>
+<td>无首 token 等待</td>
+<td>单次前向读 logits，无自回归解码</td>
+</tr>
+</tbody>
+</table>
+<p>测试集是立项时就冻结的中英双语 6 家族 108 题（severity / policy_refund / routing / sentiment / extraction / ood），<strong>与训练数据零重叠</strong>，整个项目期间一个字没改过。</p>
+<h2 id="二、探索：基线-81-5-，然后发现-首-token-伪影">二、探索：基线 81.5%，然后发现&quot;首 token 伪影&quot;</h2>
+<h3 id="2-1-第一个基线（E102）">2.1 第一个基线（E102）</h3>
+<p><code>Qwen2.5-3B-Instruct</code>，bf16，单次前向读判别位 logits，选项取<strong>候选词的首 token</strong> 的 logit 比大小。跑下来 <strong>88/108 = 81.5%</strong>。</p>
+<p>离 90% 差一截，但比预想的高——没做任何训练，裸模型直读 logits 就 81.5%。</p>
+<h3 id="2-2-解剖错误：16-20-是-首-token-伪影">2.2 解剖错误：16/20 是&quot;首 token 伪影&quot;</h3>
+<p>把 20 个错例逐个拆开看，发现一个系统性问题：<strong>多个候选选项共享同一个首 token</strong>。</p>
+<p>比如 routing 家族的 <code>Shanghai</code> 和 <code>Shenzhen</code>，首 token 都是 <code>Sh</code>（token id 2016）；severity 的五个等级 <code>level_1</code>–<code>level_5</code> 首 token 全是 <code>等级</code>。argmax 在首 token 上比，这两个选项的 logit <strong>恒等</strong>，等于抛硬币。</p>
+<p>20 个错例里 16 个是这个原因——模型其实&quot;知道&quot;答案，是我读错了位置。</p>
+<h3 id="2-3-四变体消融（E102b）：单-token-映射-5-6pp">2.3 四变体消融（E102b）：单 token 映射 +5.6pp</h3>
+<p>针对这个问题做了四组消融：</p>
+<table>
+<thead>
+<tr>
+<th>变体</th>
+<th>词表</th>
+<th>选项 token 取值</th>
+<th>准确率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1 raw + first</td>
+<td>base（裸 prefix）</td>
+<td>首 token</td>
+<td>81.5%</td>
+</tr>
+<tr>
+<td><strong>P2 raw + single</strong></td>
+<td>base</td>
+<td><strong>canonical 单 token</strong></td>
+<td><strong>87.0%</strong></td>
+</tr>
+<tr>
+<td>P3 chat + first</td>
+<td>Instruct chat template</td>
+<td>首 token</td>
+<td>70.4%</td>
+</tr>
+<tr>
+<td>P4 chat + single</td>
+<td>Instruct chat template</td>
+<td>canonical 单 token</td>
+<td>78.7%</td>
+</tr>
+</tbody>
+</table>
+<p>两个结论：</p>
+<ol>
+<li><strong>canonical 单 token 映射</strong>：为每个选项在词表里找一个能唯一表达它的单 token（比如 <code>Shanghai</code> 用完整的 <code>Shanghai</code> token，而不是首 token <code>Sh</code>），全部 1961 个选项 100% 覆盖、29 个唯一 alias token、零冲突（E102c 全量审计确认）。<strong>+5.6pp</strong>。</li>
+<li><strong>chat template 是负收益</strong>：Instruct 模型的 chat 包装把 base 分布带偏了，P3 直接掉到 70.4%。生产用裸 prefix。</li>
+</ol>
+<h3 id="2-4-模型阶梯（E102b-多模型）">2.4 模型阶梯（E102b 多模型）</h3>
+<p>同一配置下从 0.5B 到 7B 各跑一遍：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>P1（first）</th>
+<th>P2（single）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.5B</td>
+<td>55.6%</td>
+<td>57.4%</td>
+</tr>
+<tr>
+<td>1.5B</td>
+<td>67.6%</td>
+<td>72.2%</td>
+</tr>
+<tr>
+<td>3B</td>
+<td>80.6%</td>
+<td>87.0%</td>
+</tr>
+<tr>
+<td>7B</td>
+<td>80.6%</td>
+<td>88.0%</td>
+</tr>
+</tbody>
+</table>
+<p>注意到 7B 只比 3B 高 1pp——<strong>家族天花板在 88% 左右</strong>，单靠模型大小堆不上去。这个发现直接决定了后面蒸馏用 3B 当 teacher（省一半显存和延迟）。</p>
+<h2 id="三、失败的尝试：数值比较、量化、编译">三、失败的尝试：数值比较、量化、编译</h2>
+<h3 id="3-1-失败：让模型自己比数字（E109）">3.1 失败：让模型自己比数字（E109）</h3>
+<p>severity（严重等级）和 policy_refund（退款政策）这两个家族带<strong>数值阈值</strong>：金额 ≥1000 加一级、延迟 ≥3 天触发退款条件……直觉上让模型直接判&quot;1500 是否达到 1000&quot;应该没问题。</p>
+<p>跑下来才发现 3B 的数值比较是<strong>系统性不可靠</strong>的：<code>1500 是否达到 1000</code> 也答&quot;否&quot;。探针显示 top-1 logit 是&quot;否 35.0 vs 是 23.8&quot;，gap 有 11–15——模型不是猜错，是<strong>先验性地偏&quot;否&quot;</strong>。prompt 怎么改都救不了，这是小模型算术能力的硬缺口。</p>
+<p>教训很直接：<strong>数值条件外置为确定性解析，模型只判语义</strong>。severity 因此变成零模型调用——正则从 state 里抽出金额/投诉次数/延迟天数，按声明规则合成等级，实测 <strong>1.8µs</strong>，比任何模型都快，而且 87/87 与标注零偏差。</p>
+<h3 id="3-2-失败：INT8-量化（E111）">3.2 失败：INT8 量化（E111）</h3>
+<p>延迟还想再压，先试了 <code>bitsandbytes</code> 8bit 量化。结果在 3090 上<strong>更慢</strong>：单问 164ms vs bf16 27ms，精度持平。反量化开销超过了带宽收益——消费卡上量化不划算，放弃。</p>
+<h3 id="3-3-失败：torch-compile">3.3 失败：torch.compile</h3>
+<p><code>torch.compile</code> 的 CUDA-graph 路径在 transformers 4.x 下不可用。而且 profiling 显示固定开销主要在 HF 的 Python 派发层而不是 kernel，compile 压不动。</p>
+<p>这两条失败把&quot;在 HF eager 部署栈上再抠延迟&quot;这条路封死了：<strong>3B 批量下限 ~10ms/问，1.5B 下限 ~5ms/问，量化和 compile 都无效</strong>。想要更快，只剩两条路——换更小的模型（但 0.5B 只有 74.1%，routing/ood 拖垮），或者<strong>蒸馏</strong>。</p>
+<h3 id="3-4-生产三路径架构（E109b）">3.4 生产三路径架构（E109b）</h3>
+<p>把&quot;数值外置&quot;的教训推广成整体架构，按任务家族路由：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">请求 ──┬─ severity（纯数值规则）        → 正则解析 + 规则合成，零模型调用</span><br><span class="line">       ├─ policy_refund（数值+语义混合） → 确定性解析延迟 + 模型判&quot;是否主动要求退款&quot;</span><br><span class="line">       └─ 其余纯语义家族                 → 候选选项 token logits argmax（P2）</span><br></pre></td></tr></table></figure>
+<p>3B 下生产形态 <strong>96.3%</strong>：severity 27/27（全确定性）、policy 23/24、extraction/ood 100%。7B 99.1%，唯一错例是 <code>rou-E-00091</code>（“money never arrived” 判成 delivery）——teacher 天花板样本，后面蒸馏也修不了它。</p>
+<h2 id="四、Benchmark：质量与速度怎么测的">四、Benchmark：质量与速度怎么测的</h2>
+<h3 id="4-1-延迟测量协议（踩过的坑都在这里）">4.1 延迟测量协议（踩过的坑都在这里）</h3>
+<p>延迟基准是最容易造假的一块，我在这上面摔了三个跟头：</p>
+<ol>
+<li><strong>共享 <code>past_key_values</code> 污染</strong>：跨请求复用 KV 缓存，不同问题互相污染，延迟虚低、结果错乱。修：每请求独立前向。</li>
+<li><strong>batch 尺寸算错</strong>：把&quot;1 次 prefill + 8 个尾前向&quot;的 token 总数当成 batch 160 去均摊，吞吐虚高 2 倍。修：按真实序列数计。</li>
+<li><strong>没关梯度</strong>：训练模式下 autograd 记账，延迟虚高且显存翻倍。修：<code>torch.inference_mode()</code> + <code>num_logits_to_keep=1</code>（只算末位 logits，顺带避开 full logits 的 OOM）。</li>
+</ol>
+<p>最终协议：30 次取 p50/p99、<code>torch.cuda.synchronize()</code> 包围计时、warmup 3 次、<code>num_logits_to_keep=1</code>。</p>
+<h3 id="4-2-质量阶梯（test-108-题，生产三路径）">4.2 质量阶梯（test 108 题，生产三路径）</h3>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>准确率</th>
+<th>severity</th>
+<th>routing</th>
+<th>ood</th>
+<th>policy</th>
+<th>sentiment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-0.5B</td>
+<td>74.1%</td>
+<td>100%</td>
+<td><strong>46%</strong></td>
+<td><strong>0%</strong></td>
+<td>83%</td>
+<td>92%</td>
+</tr>
+<tr>
+<td>Qwen2.5-1.5B</td>
+<td>92.6%</td>
+<td>100%</td>
+<td>82%</td>
+<td>80%</td>
+<td>87%</td>
+<td>96%</td>
+</tr>
+<tr>
+<td>Qwen2.5-3B</td>
+<td>96.3%</td>
+<td>100%</td>
+<td>92%</td>
+<td>100%</td>
+<td>96%</td>
+<td>96%</td>
+</tr>
+<tr>
+<td>Qwen2.5-7B</td>
+<td>99.1%</td>
+<td>100%</td>
+<td>96%</td>
+<td>100%</td>
+<td>100%</td>
+<td>100%</td>
+</tr>
+<tr>
+<td><strong>1.5B-KD（最终）</strong></td>
+<td><strong>99.07%</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>100%</strong></td>
+<td>96%</td>
+</tr>
+</tbody>
+</table>
+<p>0.5B 的 routing 46%/ood 0% 直接把延迟/精度权衡坐实了——想再小就得先解决语义短板，这是后面&quot;0.5B 更强蒸馏&quot;留作可选项的原因。</p>
+<h3 id="4-3-延迟（RTX-3090，bf16，p50）">4.3 延迟（RTX 3090，bf16，p50）</h3>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>0.5B</th>
+<th>1.5B</th>
+<th><strong>1.5B-KD</strong></th>
+<th>3B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单问最坏（无共享 state）</td>
+<td>17.3ms</td>
+<td>21.1ms</td>
+<td>20.9ms</td>
+<td>27.1ms</td>
+</tr>
+<tr>
+<td><strong>生产形态</strong>（state prefill 1 次 + 8 问批量尾）</td>
+<td>4.3ms/问</td>
+<td>5.28ms/问</td>
+<td><strong>5.25ms/问</strong></td>
+<td>8.3ms/问</td>
+</tr>
+<tr>
+<td>确定性路径（severity）</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><strong>1.8µs</strong></td>
+</tr>
+</tbody>
+</table>
+<p>&quot;多问共享 state 摊薄 prefill&quot;这条 JEV 宣称的行为，在 decoder 直读 logits 路线上同样成立——8 问比单问只多一个短尾前向的开销。</p>
+<h3 id="4-4-SemIf-同协议对标（E112b）">4.4 SemIf 同协议对标（E112b）</h3>
+<p>为了和 SemIf 的 1023ms 公平对比，我按<strong>完全相同的协议</strong>写了对标脚本：同一条长 state + 21 个二分类问题，共享 state 一次 prefill + 批量尾前向，30 次取 p50。</p>
+<table>
+<thead>
+<tr>
+<th>系统</th>
+<th>21 问/请求 p50</th>
+<th>吞吐</th>
+<th>显存</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SemIf · Qwen3.5-4B（官方报告）</td>
+<td>1023ms</td>
+<td>20.03 decisions/s</td>
+<td>~8GB (Q4)</td>
+</tr>
+<tr>
+<td><strong>本项目 · 1.5B-KD</strong></td>
+<td><strong>148ms</strong></td>
+<td><strong>142 decisions/s</strong></td>
+<td>3.9GB</td>
+</tr>
+<tr>
+<td>本项目 · 3B</td>
+<td>259ms</td>
+<td>81 decisions/s</td>
+<td>7.1GB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>约 6.9× 于 SemIf 官方数字</strong>，参数更少、显存更低。诚实声明：这是跨模型的工程效率对比（1.5B vs 4B），不是同模型对比；协议一致、锚点可比，但别把它读成&quot;4B 打不过 1.5B&quot;。</p>
+<p>与 JEV 本身没法直接比速度——官方没公开任何可复现的延迟数字，只有 193.6× 的相对声明。可比的锚点只有 SemIf 这一条开源路线。</p>
+<h2 id="五、蒸馏：把-7B-级精度塞进-1-5B（E112）">五、蒸馏：把 7B 级精度塞进 1.5B（E112）</h2>
+<h3 id="5-1-先解剖-1-5B-的-9-个错例">5.1 先解剖 1.5B 的 9 个错例</h3>
+<p>1.5B 裸模型 92.6%，离 99% 差 6.4pp。决定蒸谁之前，先把 9 个错例逐个拆：</p>
+<ul>
+<li><strong>7 个是 teacher（3B）判对、学生判错的</strong>——可学差距，蒸馏应该能收掉。典型如&quot;改绑手机号+发票错&quot;的多意图样本，1.5B 路由错、3B 路由对；</li>
+<li><strong>2 个是 teacher 自己也错的</strong>——<code>rou-E-00091</code>（“money never arrived”）和 <code>pol-E-00023</code>（“did not request a refund” 的否定句误读）。</li>
+</ul>
+<p>结论：<strong>蒸馏上限 = teacher 上限</strong>。3B 96.3% 意味着学生最多摸到 96.3%……但等等，3B 生产架构是 96.3%，而 1.5B 的 9 错里只有 2 个是 teacher 也错的——那蒸馏应该能到 <strong>98.1%+</strong>（9 错里收掉 7 个）。这个推算后来被验证了。</p>
+<h3 id="5-2-软标签与损失">5.2 软标签与损失</h3>
+<p>teacher（3B，冻结）在 dev 集 6468 条上产出判别位软标签 5347 条（P2 四家族 4248 + policy requested 1099，含预编码的 <code>input_ids</code>）。</p>
+<p>学生：<code>Qwen2.5-1.5B-Instruct</code> + LoRA r16（七个投影矩阵）。teacher 和学生<strong>共享 Qwen2.5 词表（151936）</strong>，选项 alias token id 完全一致，logit 直接对齐、无需重映射——这点省了很多事。</p>
+<p>损失是<strong>选项内 logit 蒸馏</strong>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">L = α · T² · KL( softmax(t/T) ‖ softmax(s/T) ) + (1−α) · CE</span><br><span class="line">α = 0.5, T = 2.0</span><br></pre></td></tr></table></figure>
+<p>关键细节：KL <strong>只在声明选项的 token 切片上算</strong>，其余位置不参与——否则未选中选项的 padding logit 会走 <code>0×log0</code> 出 NaN。</p>
+<h3 id="5-3-训练踩坑（四个）">5.3 训练踩坑（四个）</h3>
+<ol>
+<li><strong>OOM</strong>：teacher/student 同卡驻留 + 长序列，<code>Tried to allocate 1.10 GiB</code>。修：分阶段，teacher 出完标签先离卡再载学生。</li>
+<li><strong>CE 恒 0</strong>：<code>F.cross_entropy(softlogits, zeros)</code> 这种写法目标全零，梯度直接消失。修：正确标签索引。</li>
+<li><strong>KL NaN</strong>：就是上面说的 padding 问题，选项内切片解决。</li>
+<li><strong>teacher logits 取错位置</strong>：批量下误取整条序列而不是 <code>[:, -1, :]</code>，判别位全错位。</li>
+</ol>
+<h3 id="5-4-结果">5.4 结果</h3>
+<p>val 早停 2.2 epoch 收敛（best_val_acc 0.992），merged 导出后 test 验收：</p>
+<ul>
+<li><strong>99.07%（107/108）</strong>——比预期推算的 98.1% 还高一点；</li>
+<li>routing/ood 从 82%/80% <strong>拉满到 100%</strong>；</li>
+<li>唯一失败 <code>sen-Z-00160</code>（&quot;谢谢，投诉&quot;判情感）——3B teacher 自己也错的天花板样本，KD 修不了，符合预期；</li>
+<li>延迟 <strong>5.25ms/问</strong>，比 3B 快 37%。</li>
+</ul>
+<p>最终架构就此冻结：<strong>1.5B-KD + 三路径路由</strong>，四项验收条件全部通过。</p>
+<h3 id="5-5-为什么蒸馏只动了纯语义路径">5.5 为什么蒸馏只动了纯语义路径</h3>
+<p>severity 是确定性规则（零模型调用），它不需要蒸馏、也不该蒸馏——规则就是规则，87/87 零偏差。policy 的数值条件同样是确定性解析。蒸馏只针对 P2 纯语义家族（routing/sentiment/extraction/ood）和 policy 的语义子条件（“是否主动要求退款”）。这是&quot;数值外置&quot;架构在训练侧的自然延伸。</p>
+<h2 id="六、API-服务：换-base-URL-即用">六、API 服务：换 base URL 即用</h2>
+<h3 id="6-1-协议设计">6.1 协议设计</h3>
+<p>项目里本来就定义好了协议契约（<code>src/jev/protocol/schemas.py</code>），对齐 JEV 的可观察行为：<code>choice</code> / <code>binary</code> / <code>score</code> 三种题型，候选概率 + 置信信息，无自回归。服务层就是把这个契约包成 HTTP：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">POST /v1/decide   # 共享 state + 多问题 → 每个问题的判别 + 置信 + logits</span><br><span class="line">GET  /health      # 状态/模型/设备</span><br></pre></td></tr></table></figure>
+<p>一个请求长这样（长 state + 8 问，覆盖全部 6 家族）：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">curl -s http://127.0.0.1:8321/v1/decide -H <span class="string">&quot;Content-Type: application/json&quot;</span> -d <span class="string">&#x27;&#123;</span></span><br><span class="line"><span class="string"> &quot;state&quot;: &quot;客户王先生下单购买高端笔记本电脑，订单金额12800元，已在本平台投诉3次，物流延迟5天未更新。……&quot;,</span></span><br><span class="line"><span class="string"> &quot;questions&quot;: [</span></span><br><span class="line"><span class="string">  &#123;&quot;question_id&quot;:&quot;sev&quot;,&quot;kind&quot;:&quot;score&quot;,&quot;task&quot;:&quot;severity&quot;,</span></span><br><span class="line"><span class="string">   &quot;instruction&quot;:&quot;判定严重等级&quot;,&quot;scores&quot;:[&quot;level_1&quot;,&quot;level_2&quot;,&quot;level_3&quot;,&quot;level_4&quot;,&quot;level_5&quot;]&#125;,</span></span><br><span class="line"><span class="string">  &#123;&quot;question_id&quot;:&quot;pol&quot;,&quot;kind&quot;:&quot;binary&quot;,&quot;task&quot;:&quot;policy_refund&quot;,</span></span><br><span class="line"><span class="string">   &quot;instruction&quot;:&quot;是否应批准退款&quot;,&quot;options&quot;:[&#123;&quot;id&quot;:&quot;yes&quot;&#125;,&#123;&quot;id&quot;:&quot;no&quot;&#125;]&#125;,</span></span><br><span class="line"><span class="string">  &#123;&quot;question_id&quot;:&quot;r1&quot;,&quot;kind&quot;:&quot;choice&quot;,&quot;task&quot;:&quot;routing&quot;,</span></span><br><span class="line"><span class="string">   &quot;instruction&quot;:&quot;主问题应路由到哪个团队&quot;,</span></span><br><span class="line"><span class="string">   &quot;options&quot;:[&#123;&quot;id&quot;:&quot;account&quot;&#125;,&#123;&quot;id&quot;:&quot;billing&quot;&#125;,&#123;&quot;id&quot;:&quot;delivery&quot;&#125;,&#123;&quot;id&quot;:&quot;general&quot;&#125;]&#125;</span></span><br><span class="line"><span class="string">  // …共 8 问</span></span><br><span class="line"><span class="string"> ]&#125;&#x27;</span></span><br></pre></td></tr></table></figure>
+<p>实测返回：sev → <code>level_5</code>（conf=1.0，<strong>deterministic</strong>，零模型调用）、r1 → <code>delivery</code>（conf 0.98）、sent → <code>negative</code>（0.998）……<strong>8 问总延迟 183ms</strong>（约 23ms/问，含一次 ~150 token 的 state prefill，其余 7 问摊薄）。</p>
+<h3 id="6-2-服务层踩坑（四个，都是-部署级-的）">6.2 服务层踩坑（四个，都是&quot;部署级&quot;的）</h3>
+<ol>
+<li><strong><code>pkill -f</code> 自杀</strong>：<code>pkill -f &quot;jev.service.api&quot;</code> 会匹配到 ssh 自身命令行，会话直接被打死（exit 255）。修：<code>pgrep -f</code> 精确匹配 python 进程行。</li>
+<li><strong><code>kind=score</code> 与 options 校验耦合</strong>：score 题型用 <code>scores</code> 列表，但 <code>options</code> 声明成了必填 → 422。修：options 默认空列表，按 kind 分支校验。</li>
+<li><strong>确定性分支误用 options</strong>：severity 的 score 分支里对空列表取 <code>max()</code> 直接 500。修：回落到 <code>q.scores</code>。</li>
+<li><strong>旧进程残留</strong>：kill 没生效时端口被占，新服务静默起不来。修：启动前 <code>fuser -k</code> + 确认进程列表。</li>
+</ol>
+<h3 id="6-3-零非法选项：不是-测出来的-，是-结构上保证的">6.3 零非法选项：不是&quot;测出来的&quot;，是&quot;结构上保证的&quot;</h3>
+<p>这条验收我做成了两层：</p>
+<ul>
+<li><strong>结构性</strong>：argmax 只在声明选项的 token id 集合上比大小，输出<strong>不可能</strong>越界；</li>
+<li><strong>测试固化</strong>：<code>tests/test_zero_illegal.py</code> 用属性测试（多家族 × 选项顺序置换 × 中英）锁住这个不变量，12/12。API 服务侧还有第三层：返回前再校验一次 choice ∈ 声明选项，否则 500 而不是把非法值发出去。</li>
+</ul>
+<h3 id="6-4-启动与部署">6.4 启动与部署</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># GPU（加载 2s，生产形态 5.25ms/问）</span></span><br><span class="line">CUDA_VISIBLE_DEVICES=0 MYJEV_REPO=/path/to/my-jev .venv/bin/python -m jev.service.api</span><br><span class="line"></span><br><span class="line"><span class="comment"># CPU 降级（8GB 内存可跑，float32 约 6GB）</span></span><br><span class="line">MYJEV_REPO=/path/to/my-jev MYJEV_DEVICE=cpu .venv/bin/python -m jev.service.api</span><br></pre></td></tr></table></figure>
+<p>systemd 单元 + Nginx 反代片段都在 <code>docs/06-api-deployment.md</code>。已知边界：<code>/v1/decide</code> 目前是单请求串行（同一请求内多问已共享 state 摊薄），跨请求并发需要加 batch 聚合层——这条我写在文档里了，不藏着。</p>
+<h2 id="七、总结">七、总结</h2>
+<table>
+<thead>
+<tr>
+<th>验收项</th>
+<th>门槛</th>
+<th>实测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 质量</td>
+<td>&gt; 90%</td>
+<td><strong>99.07%</strong> ✅</td>
+</tr>
+<tr>
+<td>② 零非法选项</td>
+<td>结构性 + 测试</td>
+<td>argmax ⊆ 声明选项 + 12/12 属性测试 ✅</td>
+</tr>
+<tr>
+<td>③ 延迟</td>
+<td>毫秒级</td>
+<td><strong>5.25ms/问</strong>（生产形态）✅</td>
+</tr>
+<tr>
+<td>④ 无首 token 等待</td>
+<td>单次前向</td>
+<td>读判别位 logits，无自回归 ✅</td>
+</tr>
+</tbody>
+</table>
+<p>回头看，这个项目最有意思的三件事：</p>
+<ol>
+<li><strong>小模型的算术缺口是硬缺口</strong>——3B 连&quot;1500≥1000&quot;都答否，prompt 救不了。把数值条件外置成确定性解析后，severity 直接零模型调用、1.8µs，比任何量化/编译优化都猛；</li>
+<li><strong>蒸馏的天花板在 teacher</strong>——先解剖错例再决定蒸不蒸，9 错里 7 个可学、2 个是天花板，这个推算在 99.07% 上被验证；</li>
+<li><strong>延迟基准是最容易自欺的地方</strong>——三个方法学坑（KV 污染、batch 算错、没关梯度）每一个都能让数字好看 2 倍，也都能让结论反过来。</li>
+</ol>
+<p>还没做的事：严格 sub-ms 需要 vLLM/TensorRT-LLM 部署栈（3090 + HF eager 的固定开销 floor 到不了 &lt;1ms）；0.5B student 的更强蒸馏（现在 74.1%，routing/ood 拖垮）；校准与拒答阈值（低置信样本升级人工/强模型的网关逻辑，API 的 <code>confidence</code> 字段已经留好了口子）。</p>
+<p>完整代码、实验记录（<code>docs/05-experiment-log.md</code>）、API 部署文档（<code>docs/06-api-deployment.md</code>）和全部复现脚本在仓库里，GitHub 地址见下。</p>
+<h2 id="项目地址">项目地址</h2>
+<p>GitHub: <a target="_blank" rel="noopener" href="https://github.com/erguotou520/my-jev">https://github.com/erguotou520/my-jev</a></p>
+<p>（仓库不含模型权重，约 12MB；模型指向 HuggingFace <code>Qwen/Qwen2.5-*</code>，复现命令见仓库 README。）</p>
+</div><div class="article-licensing box"><div class="licensing-title"><p>个人项目[my-jev]：复刻 JEV 的毫秒级文本判断服务，从立项到 API 上线的全过程</p><p><a href="https://blog.erguotou.me/my-jev-full-journey.html">https://blog.erguotou.me/my-jev-full-journey.html</a></p></div><div class="licensing-meta level is-mobile"><div class="level-left"><div class="level-item is-narrow"><div><h6>作者</h6><p>二锅头</p></div></div><div class="level-item is-narrow"><div><h6>发布于</h6><p>2026-09-21</p></div></div><div class="level-item is-narrow"><div><h6>许可协议</h6><p><a class="icons" rel="noopener" target="_blank" title="Creative Commons" href="https://creativecommons.org/"><i class="icon fab fa-creative-commons"></i></a><a class="" rel="noopener" target="_blank" title="CC BY-NC-SA 4.0" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p></div></div></div></div></div><div class="article-tags is-size-7 mb-4"><span class="mr-2">#</span><a class="link-muted mr-2" rel="tag" href="/tags/%E6%88%91%E5%BC%80%E5%8F%91%E7%9A%84/">我开发的</a><a class="link-muted mr-2" rel="tag" href="/tags/LLM/">LLM</a><a class="link-muted mr-2" rel="tag" href="/tags/%E6%8E%A8%E7%90%86%E9%83%A8%E7%BD%B2/">推理部署</a><a class="link-muted mr-2" rel="tag" href="/tags/%E8%92%B8%E9%A6%8F/">蒸馏</a></div><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/social-share.js/1.0.16/css/share.min.css"><div class="social-share"></div><script src="https://cdnjs.loli.net/ajax/libs/social-share.js/1.0.16/js/social-share.min.js"></script></article></div><nav class="post-navigation mt-4 level is-mobile"><div class="level-start"><a class="article-nav-prev level level-item link-muted" href="/sglang-dflash2-qwen38-fp8-deployment.html"><i class="level-item fas fa-chevron-left"></i><span class="level-item">用 sgLang + DFlash2 在 4 张 RTX 3090 上跑通 Qwen3.8-27B FP8：部署记录与踩坑</span></a></div><div class="level-end"><a class="article-nav-next level level-item link-muted" href="/my-tool-better-deepseek.html"><span class="level-item">浏览器插件[better-deepseek]</span><i class="level-item fas fa-chevron-right"></i></a></div></nav><div class="card" id="comments"><div class="card-content"><h3 class="title is-5">评论</h3><p style="margin-bottom:0;color:#666">原 Gitment 评论服务已停止维护，欢迎前往 <a href="https://github.com/erguotou520/HexoBlog/issues" target="_blank" rel="noopener">GitHub Issues</a> 继续讨论本文。</p></div></div></div><div class="column column-left is-4-tablet is-4-desktop is-4-widescreen  order-1 is-sticky"><div class="card widget" data-type="profile"><div class="card-content"><nav class="level"><div class="level-item has-text-centered flex-shrink-1"><div><figure class="image is-128x128 mx-auto mb-2"><img class="avatar is-rounded" src="/images/avatar.png" alt="二锅头"></figure><p class="title is-size-4 is-block" style="line-height:inherit;">二锅头</p><p class="is-size-6 is-block">不正经的前端</p><p class="is-size-6 is-flex justify-content-center"><i class="fas fa-map-marker-alt mr-1"></i><span>China</span></p></div></div></nav><nav class="level is-mobile"><div class="level-item has-text-centered is-marginless"><div><p class="heading">文章</p><a href="/archives/"><p class="title">63</p></a></div></div><div class="level-item has-text-centered is-marginless"><div><p class="heading">分类</p><a href="/categories/"><p class="title">0</p></a></div></div><div class="level-item has-text-centered is-marginless"><div><p class="heading">标签</p><a href="/tags/"><p class="title">96</p></a></div></div></nav><div class="level"><a class="level-item button is-primary is-rounded" href="http://github.com/erguotou520" target="_blank" rel="me noopener">关注我</a></div><div class="level is-mobile is-multiline"><a class="level-item button is-transparent is-marginless" target="_blank" rel="me noopener" title="Github" href="http://github.com/erguotou520"><i class="fab fa-github"></i></a><a class="level-item button is-transparent is-marginless" target="_blank" rel="me noopener" title="RSS" href="/atom.xml"><i class="fas fa-rss"></i></a></div></div></div><div class="card widget" data-type="tags"><div class="card-content"><div class="menu"><h3 class="menu-label">标签</h3><div class="field is-grouped is-grouped-multiline"><div class="control"><a class="tags has-addons" href="/tags/3D%E6%89%93%E5%8D%B0/"><span class="tag">3D打印</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Android/"><span class="tag">Android</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Api/"><span class="tag">Api</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Arduino/"><span class="tag">Arduino</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Atom/"><span class="tag">Atom</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Atom-plugin/"><span class="tag">Atom-plugin</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Bun/"><span class="tag">Bun</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/CI/"><span class="tag">CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/CI-CD/"><span class="tag">CI/CD</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Chromium/"><span class="tag">Chromium</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Cloudflare/"><span class="tag">Cloudflare</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Comunion/"><span class="tag">Comunion</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/cookie/"><span class="tag">Cookie</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Debug/"><span class="tag">Debug</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/DeepSeek/"><span class="tag">DeepSeek</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/drone/"><span class="tag">Drone</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/electron/"><span class="tag">Electron</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/ElysiaJS/"><span class="tag">ElysiaJS</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Firebase/"><span class="tag">Firebase</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Fonts/"><span class="tag">Fonts</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Frontend/"><span class="tag">Frontend</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Ghost/"><span class="tag">Ghost</span><span class="tag">10</span></a></div><div class="control"><a class="tags has-addons" href="/tags/git/"><span class="tag">Git</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Github/"><span class="tag">Github</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Github-Actions/"><span class="tag">Github Actions</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Gitlab-CI/"><span class="tag">Gitlab CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Hexo/"><span class="tag">Hexo</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/LLM/"><span class="tag">LLM</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/LoRA/"><span class="tag">LoRA</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Nginx/"><span class="tag">Nginx</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/NodeJs/"><span class="tag">NodeJs</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/OpenAPI/"><span class="tag">OpenAPI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Pingora/"><span class="tag">Pingora</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Qwen3-8/"><span class="tag">Qwen3.8</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Raspberry/"><span class="tag">Raspberry</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Rust/"><span class="tag">Rust</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/SDK/"><span class="tag">SDK</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/SSH/"><span class="tag">SSH</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/STM32/"><span class="tag">STM32</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Swiftype/"><span class="tag">Swiftype</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Travis-CI/"><span class="tag">Travis CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/TravisCI/"><span class="tag">TravisCI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Vps/"><span class="tag">Vps</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/adguard-home/"><span class="tag">adguard home</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/backup/"><span class="tag">backup</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/bitwarden/"><span class="tag">bitwarden</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/centos/"><span class="tag">centos</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/devops/"><span class="tag">devops</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/doc/"><span class="tag">doc</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/dokku/"><span class="tag">dokku</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/electron-ssr/"><span class="tag">electron-ssr</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/eslint/"><span class="tag">eslint</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/fcitx5/"><span class="tag">fcitx5</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/flutter/"><span class="tag">flutter</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/git-hooks/"><span class="tag">git hooks</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/gitea/"><span class="tag">gitea</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/gogs/"><span class="tag">gogs</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/http-server/"><span class="tag">http-server</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/istio/"><span class="tag">istio</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/k3s/"><span class="tag">k3s</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/k8s/"><span class="tag">k8s</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/kubernetes/"><span class="tag">kubernetes</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/mac/"><span class="tag">mac</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/macOS/"><span class="tag">macOS</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/network/"><span class="tag">network</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/openssh/"><span class="tag">openssh</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/openwrt/"><span class="tag">openwrt</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/optional-chaining/"><span class="tag">optional chaining</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/os/"><span class="tag">os</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/pppoe/"><span class="tag">pppoe</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rancher/"><span class="tag">rancher</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rancher-os/"><span class="tag">rancher os</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rclone/"><span class="tag">rclone</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/registry/"><span class="tag">registry</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sgLang/"><span class="tag">sgLang</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sharp/"><span class="tag">sharp</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sms-provider/"><span class="tag">sms-provider</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/summary/"><span class="tag">summary</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/svgo/"><span class="tag">svgo</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/traefik/"><span class="tag">traefik</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/vsftpd/"><span class="tag">vsftpd</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/wechat/"><span class="tag">wechat</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/windows/"><span class="tag">windows</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E4%BA%AC%E4%B8%9C/"><span class="tag">京东</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%89%8D%E7%AB%AF/"><span class="tag">前端</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%89%8D%E7%AB%AF%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/"><span class="tag">前端开发环境</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%B0%8F%E7%A8%8B%E5%BA%8F/"><span class="tag">小程序</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%B7%A5%E7%A8%8B%E5%8C%96/"><span class="tag">工程化</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%88%91%E5%BC%80%E5%8F%91%E7%9A%84/"><span class="tag">我开发的</span><span class="tag">16</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%8A%95%E6%9C%BA%E8%A7%A3%E7%A0%81/"><span class="tag">投机解码</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%8E%A8%E7%90%86%E9%83%A8%E7%BD%B2/"><span class="tag">推理部署</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8F%92%E4%BB%B6/"><span class="tag">浏览器插件</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E7%A1%AC%E4%BB%B6/"><span class="tag">硬件</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E8%92%B8%E9%A6%8F/"><span class="tag">蒸馏</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E9%85%8D%E7%BD%AE%E7%AE%A1%E7%90%86/"><span class="tag">配置管理</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E9%9D%92%E9%BE%99/"><span class="tag">青龙</span><span class="tag">1</span></a></div></div></div></div></div></div></div></div></section><footer class="footer"><div class="container"><div class="level"><div class="level-start"><a class="footer-logo is-block mb-2" href="/"><img src="/images/favicon.png" alt="云帆在途" height="28"></a><p class="is-size-7"><span>&copy; 2026 二锅头</span>  Powered by <a href="https://hexo.io/" target="_blank" rel="noopener">Hexo</a> &amp; <a href="https://github.com/ppoffice/hexo-theme-icarus" target="_blank" rel="noopener">Icarus</a></p></div><div class="level-end"><div class="field has-addons"><p class="control"><a class="button is-transparent is-large" target="_blank" rel="noopener" title="Download on GitHub" href="https://github.com/ppoffice/hexo-theme-icarus"><i class="fab fa-github"></i></a></p></div></div></div></div></footer><script src="https://cdnjs.loli.net/ajax/libs/jquery/3.3.1/jquery.min.js"></script><script src="https://cdnjs.loli.net/ajax/libs/moment.js/2.22.2/moment-with-locales.min.js"></script><script src="https://cdnjs.loli.net/ajax/libs/clipboard.js/2.0.4/clipboard.min.js" defer></script><script>moment.locale("zh-cn");</script><script>var IcarusThemeSettings = {
+            article: {
+                highlight: {
+                    clipboard: true,
+                    fold: 'unfolded'
+                }
+            }
+        };</script><script data-pjax src="/js/column.js"></script><script src="/js/animation.js"></script><a id="back-to-top" title="回到顶端" href="javascript:;"><i class="fas fa-chevron-up"></i></a><script data-pjax src="/js/back_to_top.js" defer></script><script src="https://cdnjs.loli.net/ajax/libs/lightgallery/1.10.0/js/lightgallery.min.js" defer></script><script src="https://cdnjs.loli.net/ajax/libs/justifiedGallery/3.8.1/js/jquery.justifiedGallery.min.js" defer></script><script>window.addEventListener("load", () => {
+            if (typeof $.fn.lightGallery === 'function') {
+                $('.article').lightGallery({ selector: '.gallery-item' });
+            }
+            if (typeof $.fn.justifiedGallery === 'function') {
+                if ($('.justified-gallery > p > .gallery-item').length) {
+                    $('.justified-gallery > p > .gallery-item').unwrap();
+                }
+                $('.justified-gallery').justifiedGallery();
+            }
+        });</script><div id="outdated"><h6>Your browser is out-of-date!</h6><p>Update your browser to view this website correctly.&amp;npsb;<a id="btnUpdateBrowser" href="http://outdatedbrowser.com/">Update my browser now </a></p><p class="last"><a href="#" id="btnCloseUpdateBrowser" title="Close">×</a></p></div><script src="https://cdnjs.loli.net/ajax/libs/outdated-browser/1.1.5/outdatedbrowser.min.js" defer></script><script>window.addEventListener("load", function () {
+            outdatedBrowser({
+                bgColor: '#f25648',
+                color: '#ffffff',
+                lowerThan: 'object-fit' // display on IE11 or below
+            });
+        });</script><script data-pjax src="/js/main.js" defer></script><div class="searchbox"><div class="searchbox-container"><div class="searchbox-header"><div class="searchbox-input-container"><input class="searchbox-input" type="text" placeholder="想要查找什么..."></div><a class="searchbox-close" href="javascript:;">×</a></div><div class="searchbox-body"></div></div></div><script data-pjax src="/js/insight.js" defer></script><script data-pjax>document.addEventListener('DOMContentLoaded', function () {
+            loadInsight({"contentUrl":"/content.json"}, {"hint":"想要查找什么...","untitled":"(无标题)","posts":"文章","pages":"页面","categories":"分类","tags":"标签"});
+        });</script></body></html>

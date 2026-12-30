@@ -1,0 +1,464 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">
+  <title>云帆在途</title>
+  <link href="https://blog.erguotou.me" rel="alternate"/>
+  <link href="https://blog.erguotou.me/atom.xml" rel="self"/>
+  <id>https://blog.erguotou.me/</id>
+  <updated>2026-12-12T09:00:00.000Z</updated>
+  <author><name>二锅头</name></author>
+  <entry>
+    <title>给 Chromium 拆掉 Google 登录：自建账号体系的三个坑和修复</title>
+    <link href="https://blog.erguotou.me/chromium-degoogle-login.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/chromium-degoogle-login.html</id>
+    <published>2026-12-12T09:00:00.000Z</published>
+    <updated>2026-12-12T09:00:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;p&gt;前一阵在给自家 Chromium 分支做 Phase 3：把 Google 登录整套拆掉，换成自己写的账号体系（注册、登录、书签同步），UI 全部保留 Chromium 原生。这一篇记录这阶段踩的三个坑：一个崩在 Chromium 自己的 &lt;code&gt;CHECK&lt;/code&gt; 上，一个栽在 Cloudflare 免费证书的覆盖范围上，还有一个藏在一行 &lt;code&gt;instanceof&lt;/code&gt; 里，让所有登录都悄悄返回 401。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[VentoSiteProxy]：基于 Pingora 的反代网关，替代 Nginx Proxy Manager</title>
+    <link href="https://blog.erguotou.me/my-project-ventositeproxy.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-project-ventositeproxy.html</id>
+    <published>2026-11-11T14:15:00.000Z</published>
+    <updated>2026-11-11T14:15:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 VentoSiteProxy - 一个单二进制反代网关，替代 Nginx Proxy Manager&lt;/h1&gt;
+&lt;p&gt;用 Nginx Proxy Manager（NPM）做统一入口这些年，我反复被同一批问题卡住：SSE 被 &lt;code&gt;proxy_buffering&lt;/code&gt; 卡住、上传超过 1M 就断、长连接 60 秒被掐，每解决一个就要多写一层 override，而我想做的&amp;quot;按站点登录认证&amp;quot;它压根没这个能力。与其继续跟 nginx 默认配置打架，索性自己写了一个——&lt;code&gt;VentoSiteProxy&lt;/code&gt;，基于 &lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://github.com/cloudflare/pingora&quot;&gt;Pingora&lt;/a&gt;（Cloudflare 开源的代理框架）的 Rust 单二进制网关，把 &lt;strong&gt;账号登录、站点配置、启停管理、操作日志、热重载&lt;/strong&gt; 做成开箱即用，后来还长出了一套&lt;strong&gt;零信任认证&lt;/strong&gt;（LDAP + TOTP + passkey + 站点级 ACL）。&lt;/p&gt;
+&lt;p&gt;以下截图来自本地演示环境，站点、域名与日志均为虚构演示数据（IP 使用 RFC 5737 文档保留段），敏感信息已打码。&lt;/p&gt;
+&lt;h2 id=&quot;🖼️-预览&quot;&gt;🖼️ 预览&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;/images/ventositeproxy/2-sites.png&quot; alt=&quot;站点列表&quot;&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>DeepSeek V4.1 上 4×RTX 3090：视觉链路的两个坑和修复</title>
+    <link href="https://blog.erguotou.me/deepseek-v41-4x3090-deployment.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/deepseek-v41-4x3090-deployment.html</id>
+    <published>2026-10-29T06:00:00.000Z</published>
+    <updated>2026-10-29T06:00:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;p&gt;把带视觉的多模态大模型（DeepSeek V4.1，748B）部署在一台 4 张消费级 RTX 3090 的机器上，做成能聊天、能发图的服务。过程中踩了两个&amp;quot;不报错、只是悄悄错&amp;quot;的坑：一个是视觉编码器里的线程竞态，数值偶尔会飘；另一个是发一张稍大的图直接崩出 &lt;code&gt;cuBLAS status 13&lt;/code&gt;，小图却全部正常。两个都修掉了，一个一行代码，一个五行。最终效果：1554×1078 的大图完整跑通，25 秒出 601 个 token（31.2 tok/s），模型对图片内容的描述准确无误。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>JEV-27B-VL 决策服务全记录：零训练部署 + 7800 题完整评测（45.8 → 97.9）</title>
+    <link href="https://blog.erguotou.me/jev-27b-vl-deployment.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/jev-27b-vl-deployment.html</id>
+    <published>2026-10-28T08:40:00.000Z</published>
+    <updated>2026-10-28T08:40:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;p&gt;上一篇 &lt;a href=&quot;./my-jev-full-journey&quot;&gt;《个人项目[my-jev]》&lt;/a&gt; 里，我用 1.5B 小模型做了一个只能看文本的决策服务。这次把基座换成 27B 大模型：不光能看文本，还能看图，复杂判断的能力强了很多——而且模型一次都没训练，直接给现成模型挂上一个现成的&amp;quot;决策插件&amp;quot;就部署成了服务。评测做了三件事：7800 道官方题、500 多道自出题，再和开源竞品 StartLux 在同一台机器上正面打了一架。&lt;/p&gt;
+&lt;p&gt;结果一句话先放这儿：不开&amp;quot;思考&amp;quot;，JEV 45.8 分，输 StartLux 的 50.6；开了&amp;quot;思考&amp;quot;，97.9 分，领先 47 分。而在一套双方都没见过的私有题上，两家基本打平。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[PortRelay]：macOS 上的 SSH/K8s 端口转发图形化管理工具</title>
+    <link href="https://blog.erguotou.me/my-project-portrelay.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-project-portrelay.html</id>
+    <published>2026-09-28T03:30:00.000Z</published>
+    <updated>2026-09-28T03:30:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 PortRelay - macOS 端口转发图形化管理&lt;/h1&gt;
+&lt;p&gt;做后端/运维的同学对这样的命令行一定不陌生：&lt;/p&gt;
+&lt;figure class=&quot;highlight bash&quot;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&quot;gutter&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&quot;code&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;ssh -L 3306:localhost:3306 user@server -N&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;kubectl port-forward svc/mysql 3306:3306&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;需要转发的端口一多，这些 &lt;code&gt;-L&lt;/code&gt; 参数、&lt;code&gt;port-forward&lt;/code&gt; 命令就成了灾难：哪条隧道还在跑、映射到本地哪个端口、密码是哪个，全靠记。我用过的方案要么太重（整套 GUI 客户端），要么只有 SSH 没有 K8s，索性自己写了一个——&lt;code&gt;PortRelay&lt;/code&gt;，一个原生 SwiftUI 的 macOS 端口映射应用，把 &lt;strong&gt;SSH 和 Kubernetes 端口转发装进同一个图形界面&lt;/strong&gt;。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[ez-app]：拾光工具集，让 Android 和 macOS 的剪切板同步起来</title>
+    <link href="https://blog.erguotou.me/my-project-ez-app.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-project-ez-app.html</id>
+    <published>2026-09-28T02:30:00.000Z</published>
+    <updated>2026-09-28T02:30:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 ez-app - 拾光工具集，跨设备剪切板同步&lt;/h1&gt;
+&lt;p&gt;这是一个憋了很久终于整理出来的项目。起因是两个日常痛点：一是我日常是 Android 手机 + Mac 双持，经常在手机上复制个验证码、链接或者一段文字，想粘贴到电脑上，来回折腾微信文件传输助手实在烦不胜烦；二是 Android 手机上竟然没有原生的&amp;quot;扫一扫&amp;quot;，临时扫个码还得打开微信——有时候就是不想用微信的扫码。于是自己动手写了一套——这就是 &lt;code&gt;ez-app&lt;/code&gt;，一个面向 Android 与 macOS 的轻量工具集合。&lt;/p&gt;
+&lt;p&gt;它不是一个单一应用，而是一个 monorepo，里面住了三个能用的东西：Android 工具箱、Android 输入法、macOS 菜单栏应用，三端围绕两个核心能力——&lt;strong&gt;剪切板同步&lt;/strong&gt;和&lt;strong&gt;扫码&lt;/strong&gt;。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>用 sgLang + DFlash2 在 4 张 RTX 3090 上跑通 Qwen3.8-27B FP8：部署记录与踩坑</title>
+    <link href="https://blog.erguotou.me/sglang-dflash2-qwen38-fp8-deployment.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/sglang-dflash2-qwen38-fp8-deployment.html</id>
+    <published>2026-09-21T12:00:00.000Z</published>
+    <updated>2026-09-21T12:00:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h2 id=&quot;背景与目标&quot;&gt;背景与目标&lt;/h2&gt;
+&lt;p&gt;手头几台实验室服务器都是消费级显卡（RTX 3090 24G×4 / ×8），之前用 vLLM 部署 Qwen3.8-27B 时体验很一般：BF16 权重 52G，tp=8 摊到每张卡上解码速度也就几十 tok/s，长上下文 prefill 更是慢。目标是&lt;strong&gt;又快又准、上下文尽量大&lt;/strong&gt;，并且&lt;strong&gt;不碰机器上已有的任何服务和数据&lt;/strong&gt;（共享机器，上面有 gluster、AIGC 服务、一堆 docker 容器）。&lt;/p&gt;
+&lt;p&gt;这篇文章记录从 0 到上线的完整过程，包括驱动升级、镜像选择、参数调优、DFlash2 投机解码接入，以及后续的 sgLang-router 缓存感知负载均衡。所有内网 IP、主机名等敏感信息均已隐去，用 node1 / node2 代称。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[my-jev]：复刻 JEV 的毫秒级文本判断服务，从立项到 API 上线的全过程</title>
+    <link href="https://blog.erguotou.me/my-jev-full-journey.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-jev-full-journey.html</id>
+    <published>2026-09-21T10:00:00.000Z</published>
+    <updated>2026-09-21T10:00:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h2 id=&quot;背景：我想复刻的东西是什么&quot;&gt;背景：我想复刻的东西是什么&lt;/h2&gt;
+&lt;p&gt;最近看到一个叫 &lt;code&gt;JEV&lt;/code&gt; 的产品（TypeSafe 出品），它做的事很有意思：&lt;strong&gt;给定一段共享上下文（state）和一组问题，一次性返回所有问题的判别结果&lt;/strong&gt;——不是生成式地一个一个写答案，而是&amp;quot;判断&amp;quot;。官方宣称比传统 LLM 工作流快 193.6×、便宜 444.6×。&lt;/p&gt;
+&lt;p&gt;它的几个可观察行为很吸引我：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;没有首 token 等待&lt;/strong&gt;：判别类任务不需要等自回归解码出第一个 token，单次前向就能出结果；&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;零非法选项&lt;/strong&gt;：输出只可能是你声明的候选之一，不会&amp;quot;幻觉&amp;quot;出一个没提供的选项；&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;多问共享 state&lt;/strong&gt;：同一上下文下的一堆问题摊薄 prefill 成本，问得越多越划算。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;但 TypeSafe 没公开它的架构、参数量、训练数据，那套 RLCD 也摸不到。所以我的目标定得很实际：&lt;strong&gt;复刻它的可观察能力和工程效果，不复刻它没公开的内部实现&lt;/strong&gt;。本文记录这条路的完整过程——立项、调研、基线、一路踩坑、对比 benchmark、蒸馏、写 API、上线，所有数字都可复现。&lt;/p&gt;
+&lt;p&gt;内网主机名/IP 等敏感信息一律隐去（下文用&amp;quot;GPU 验收机&amp;quot;指代），仓库代码见文末。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>浏览器插件[better-deepseek]</title>
+    <link href="https://blog.erguotou.me/my-tool-better-deepseek.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-tool-better-deepseek.html</id>
+    <published>2025-04-06T09:30:00.000Z</published>
+    <updated>2025-04-06T09:30:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;📌 简单好用的浏览器小助手：Better DeepSeek 扩展&lt;/h1&gt;
+&lt;p&gt;&lt;code&gt;DeepSeek&lt;/code&gt;这段时间真的是太火啦。不仅仅是在国内，更是给整个 AI 市场带来了新的挑战。相信大家也都开心地用上了&lt;code&gt;DeepSeek&lt;/code&gt;，不过我在使用的时候有一些不太趁手的地方，所以今天给大家介绍一个我最近开发的特别实用的小工具 —— &lt;code&gt;Better DeepSeek&lt;/code&gt;浏览器扩展。它就像给你的浏览器装了个&amp;quot;智能小帮手&amp;quot;，能自动帮你处理一些使用&lt;code&gt;DeepSeek&lt;/code&gt;时的麻烦事。&lt;/p&gt;
+&lt;h2 id=&quot;🛠️-这个工具能帮你做什么？&quot;&gt;🛠️ 这个工具能帮你做什么？&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;自动预览网页 Mermaid 图&lt;/strong&gt;&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;我们在使用&lt;code&gt;DeepSeek&lt;/code&gt;时有时会让&lt;code&gt;DeepSeek&lt;/code&gt;给我们生成一些流程图、架构图、泳道图、思维导图等等，而默认情况下&lt;code&gt;DeepSeek&lt;/code&gt;网页上看到的都是文字。可能有些文章会告诉你将这些代码复制到能显示&lt;code&gt;Mermaid&lt;/code&gt;的网址就可以看到图片了。但我这个工具就会自动帮你渲染图片，再也不需要复制到其它地方查看了。给你们看看效果：&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[jd-cookie-helper]</title>
+    <link href="https://blog.erguotou.me/my-tool-jd-cookie-helper.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-tool-jd-cookie-helper.html</id>
+    <published>2025-03-27T05:10:00.000Z</published>
+    <updated>2025-03-27T05:10:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 jd-cookie-helper - 京东cookie辅助工具&lt;/h1&gt;
+&lt;h2 id=&quot;🛠️-工具简介&quot;&gt;🛠️ 工具简介&lt;/h2&gt;
+&lt;p&gt;&lt;strong&gt;jd-cookie-helper&lt;/strong&gt; 是一款基于Electron开发的京东多账号 Cookie 管理工具，专为&lt;strong&gt;青龙面板自动化任务&lt;/strong&gt;玩家量身打造。告别传统浏览器反复登录、手动抓取Cookie的繁琐操作，一键实现&lt;strong&gt;全自动登录+Cookie提取&lt;/strong&gt;！&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[igit]</title>
+    <link href="https://blog.erguotou.me/my-tool-igit.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-tool-igit.html</id>
+    <published>2025-03-07T11:10:00.000Z</published>
+    <updated>2025-03-07T11:10:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 iGit - 智能 Git 工作流助手&lt;/h1&gt;
+&lt;h2 id=&quot;💡-项目简介&quot;&gt;💡 项目简介&lt;/h2&gt;
+&lt;p&gt;在日常开发中，Git 工作流是每个开发者必不可少的一部分。然而，标准化提交信息、执行代码检查、确保代码质量等工作往往需要耗费大量的时间和精力。&lt;strong&gt;iGit&lt;/strong&gt; 正是为解决这些问题而生的智能 Git 工作流助手，它能够帮助你实现更智能、更高效的 Git 工作流程。&lt;/p&gt;
+&lt;h2 id=&quot;✨-核心特性&quot;&gt;✨ 核心特性&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;🤖 &lt;strong&gt;AI 驱动的提交信息&lt;/strong&gt; - 自动生成符合约定式提交规范的提交信息，让你的提交历史更清晰、更专业&lt;/li&gt;
+&lt;li&gt;🎯 &lt;strong&gt;智能 Git Hooks&lt;/strong&gt; - 提供一系列开箱即用的 Git Hooks，帮助你规范代码提交流程&lt;/li&gt;
+&lt;li&gt;🎈 &lt;strong&gt;简单易用&lt;/strong&gt; - 通过简单的命令行工具，轻松集成到你的项目中&lt;/li&gt;
+&lt;li&gt;⚙️ &lt;strong&gt;高度可配置&lt;/strong&gt; - 提供灵活的配置选项，满足不同项目的需求&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;🛠️-技术栈&quot;&gt;🛠️ 技术栈&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Node.js&lt;/li&gt;
+&lt;li&gt;OpenAI API&lt;/li&gt;
+&lt;li&gt;Git Hooks&lt;/li&gt;
+&lt;li&gt;YAML 配置&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;📝-安装与使用&quot;&gt;📝 安装与使用&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;安装依赖&lt;/li&gt;
+&lt;/ol&gt;
+&lt;figure class=&quot;highlight bash&quot;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&quot;gutter&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&quot;code&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;comment&quot;&gt;# 使用 npm&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;npm install -D @doremijs/igit-cli&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;comment&quot;&gt;# 使用 yarn&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;yarn add -D @doremijs/igit-cli&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;comment&quot;&gt;# 使用 pnpm&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;pnpm add -D @doremijs/igit-cli&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[fe-conf]</title>
+    <link href="https://blog.erguotou.me/my-tool-fe-conf.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-tool-fe-conf.html</id>
+    <published>2025-03-05T10:10:00.000Z</published>
+    <updated>2025-03-05T10:10:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 fe-conf - 配置生成器&lt;/h1&gt;
+&lt;p&gt;前端喜欢造轮子，也喜欢搞各种工程化，项目中经常配置了各种工程化工具，而这些工具要么是&lt;code&gt;xxx-cli&lt;/code&gt;初始化生成，要么自己手动配置，每次针对项目可能还要做一些配置调整，而且看着&lt;code&gt;package.json&lt;/code&gt;里一堆依赖又很碍眼，而&lt;code&gt;fe-config&lt;/code&gt;就是用来解决这个问题的。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;fe-conf&lt;/code&gt;由2个项目共同组成（后续可以合并？），一个配置生成器&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://github.com/doremijs/config-generator&quot;&gt;config-generator&lt;/a&gt;，一个默认配置好的配置集合&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://github.com/doremijs/doremi-config&quot;&gt;doremi-config&lt;/a&gt;。2者配合使用就可以完成项目工程化的配置。当然&lt;code&gt;fe-conf&lt;/code&gt;生成的是默认配置，你也可以按照自己的需求进行调整。&lt;/p&gt;
+&lt;p&gt;&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://asciinema.org/a/s754q27kLEDqs3uzgr78YYVRS&quot;&gt;&lt;img src=&quot;https://asciinema.org/a/s754q27kLEDqs3uzgr78YYVRS.svg&quot; alt=&quot;asciicast&quot;&gt;&lt;/a&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>前端工具[openapi-generator]</title>
+    <link href="https://blog.erguotou.me/my-tool-openapi-generator.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-tool-openapi-generator.html</id>
+    <published>2025-03-05T09:30:00.000Z</published>
+    <updated>2025-03-05T09:30:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🛠️ OpenAPI Generator - API 客户端生成&lt;/h1&gt;
+&lt;h2 id=&quot;💡-项目背景&quot;&gt;💡 项目背景&lt;/h2&gt;
+&lt;p&gt;在现代前端开发中，与后端 API 的交互是不可或缺的。然而，手动编写 API 调用客户端不仅耗时，还容易引入类型和调用错误。&lt;code&gt;@doremijs/o2t&lt;/code&gt; 正是为了解决这一痛点而生的 OpenAPI 客户端生成工具（简称&lt;code&gt;o2t&lt;/code&gt;）。&lt;/p&gt;
+&lt;h2 id=&quot;✨-核心特性&quot;&gt;✨ 核心特性&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;🚀 全自动生成类型安全的 TypeScript API 客户端&lt;/li&gt;
+&lt;li&gt;🎯 简单配置，一键生成&lt;/li&gt;
+&lt;li&gt;📦 灵活的拦截器和错误处理机制&lt;/li&gt;
+&lt;li&gt;🔒 支持 OpenAPI/Swagger 规范（v2 和 v3）&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;🛠️-技术栈&quot;&gt;🛠️ 技术栈&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;TypeScript&lt;/li&gt;
+&lt;li&gt;Fetch API&lt;/li&gt;
+&lt;li&gt;OpenAPI/Swagger 规范&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[image-compress]</title>
+    <link href="https://blog.erguotou.me/my-project-image-compress.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-project-image-compress.html</id>
+    <published>2025-03-05T09:00:00.000Z</published>
+    <updated>2025-03-05T09:00:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 图片压缩工具 - 本地的极速图片压缩工具&lt;/h1&gt;
+&lt;p&gt;在前端开发过程中，图片资源的优化一直是一个重要的环节。过大的图片文件会影响网站的加载速度和用户体验，而手动压缩图片又比较繁琐。市面上虽然有很多图片压缩工具，但大多数要么是在线服务需要上传下载，要么是收费软件。为了解决这个问题，我开发了一个简单易用的本地图片压缩工具。&lt;/p&gt;
+&lt;p&gt;这是一个使用 Electron 和 Sharp 开发的图片压缩应用程序，专为前端开发者/UI设计师使用，用于批量压缩图片。它模仿了 &lt;code&gt;ImageOptim&lt;/code&gt; 的使用体验，但增加了一些个性化的功能。&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;原本我是打算使用 Tauri 开发的，但是在处理 libvips 和 pngquant 的动态、静态编译时遇到了一些技术难题，所以最终选择了更成熟的 Electron 框架。&lt;/em&gt;&lt;/p&gt;
+&lt;h2 id=&quot;🖼️-预览&quot;&gt;🖼️ 预览&lt;/h2&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;&lt;/th&gt;
+&lt;th&gt;&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;img src=&quot;https://github.com/erguotou520/image-compress/raw/electron/assets/welcome.png&quot; alt=&quot;Welcome&quot;&gt;&lt;/td&gt;
+&lt;td&gt;&lt;img src=&quot;https://github.com/erguotou520/image-compress/raw/electron/assets/setting.png&quot; alt=&quot;Setting&quot;&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;img src=&quot;https://github.com/erguotou520/image-compress/raw/electron/assets/light.png&quot; alt=&quot;Light&quot;&gt;&lt;/td&gt;
+&lt;td&gt;&lt;img src=&quot;https://github.com/erguotou520/image-compress/raw/electron/assets/dark.png&quot; alt=&quot;Dark&quot;&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[wenhui]</title>
+    <link href="https://blog.erguotou.me/my-project-wenhui.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-project-wenhui.html</id>
+    <published>2025-02-16T05:24:00.000Z</published>
+    <updated>2025-02-16T05:24:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 文汇 - 文档管理平台&lt;/h1&gt;
+&lt;p&gt;在企业应用开发过程中，我们经常需要提供各种合规文档，比如&lt;code&gt;隐私政策&lt;/code&gt;、&lt;code&gt;用户协议&lt;/code&gt;、&lt;code&gt;免责声明&lt;/code&gt;等，这些文档通常需要定期更新，以确保它们符合最新的法律法规和公司政策。当我们在小程序中集成这些文档时，通常需要手动更新，非常麻烦，而且需要重新审核，同时网页端应用可能也要展示这些文档，所以一个可以同时服务多端的文档管理工具就比较重要。这也是我创建&lt;code&gt;文汇(wenhui)&lt;/code&gt;项目的初衷。&lt;/p&gt;
+&lt;p&gt;项目的整体框架我是直接从之前的&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://github.com/erguotou520/sync-gitea-server&quot;&gt;sync-gitea-server&lt;/a&gt;项目中继续迭代过来的，所以在开发和配置上会有很多相似的地方。&lt;/p&gt;
+&lt;p&gt;后来业务上需要使用本服务多项目较少，所以没有继续迭代。未来可扩展的一些方向有文档复制、文档搜索、文档统计等等，也可以做成商业化产品。&lt;/p&gt;
+&lt;p&gt;文汇是一个文档管理平台，旨在帮助用户更高效地管理和利用文档资源。它提供了一个集中存储、组织和检索文档的系统，同时支持文档的协作和共享。&lt;/p&gt;
+&lt;p&gt;我为项目创建的 slogan 是：&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;「汇聚文档，赋能应用」 (Where docs meet apps)&lt;/p&gt;
+&lt;/blockquote&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[sync-gitea-server]</title>
+    <link href="https://blog.erguotou.me/my-project-sync-gitea-server.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-project-sync-gitea-server.html</id>
+    <published>2025-02-14T05:24:00.000Z</published>
+    <updated>2025-02-14T05:24:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 sync-gitea-server - 代码仓库同步工具&lt;/h1&gt;
+&lt;p&gt;我们开发时的代码仓库一般都放在阿里云效上，刚开始我们尝试使用云效自带的流水线来实践CI/CD流程，但是云效有很多限制，甚至绑定了阿里云的体系，导致很多场景没法实现自动化，于是我们将CI/CD流程迁移到内网实现。我们对比了一些开源方案，最终选择&lt;code&gt;Gitea&lt;/code&gt;作为代码同步仓库，并使用&lt;code&gt;Gitea&lt;/code&gt;自带的&lt;code&gt;Actions&lt;/code&gt;来实现CI/CD流程。&lt;code&gt;Gitea&lt;/code&gt;的几个特点正好符合我们的需求：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;轻量级，资源消耗少，部署简单&lt;/li&gt;
+&lt;li&gt;支持兼容&lt;code&gt;Github Actions&lt;/code&gt;的语法来实施CI/CD流程，可以直接服用现有的大量&lt;code&gt;Actions&lt;/code&gt;能力&lt;/li&gt;
+&lt;li&gt;支持&lt;code&gt;LDAP&lt;/code&gt;认证，可以直接使用内网的用户体系&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;唯一的问题是无法实现自动、实时地从云效同步代码到&lt;code&gt;Gitea&lt;/code&gt;，于是我开发了&lt;code&gt;sync-gitea-server&lt;/code&gt;项目，用于实现自动、实时地从云效同步代码到&lt;code&gt;Gitea&lt;/code&gt;。项目的整体框架我是直接从之前的&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://github.com/erguotou520/fake-sms&quot;&gt;fake-sms&lt;/a&gt;项目中复制过来的，所以代码结构上会有很多相似的地方。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;sync-gitea-server&lt;/code&gt;是一个用于同步代码仓库的 webhook 服务器。当上游代码仓库（如云效）发生变更时，它会向此服务器发送webhook 事件，服务器随后调用&lt;code&gt;Gitea&lt;/code&gt; API 来同步这些变更。&lt;/p&gt;
+&lt;p&gt;通过这个服务器，我们可以实现代码仓库的自动、实时同步，无需人工干预。目前该项目已经在我们内网运行，新项目都已经接入，非常稳定。&lt;/p&gt;
+&lt;h2 id=&quot;🖼️-预览&quot;&gt;🖼️ 预览&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;https://github.com/erguotou520/sync-gitea-server/blob/main/assets/apps.png?raw=true&quot; alt=&quot;apps&quot;&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://github.com/erguotou520/sync-gitea-server/blob/main/assets/sync-url.png?raw=true&quot; alt=&quot;sync-url&quot;&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[fake-sms]</title>
+    <link href="https://blog.erguotou.me/my-project-fake-sms.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-project-fake-sms.html</id>
+    <published>2025-02-14T04:00:00.000Z</published>
+    <updated>2025-02-14T04:00:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 fake-sms - 模拟短信服务器&lt;/h1&gt;
+&lt;p&gt;这是一个搁置了的项目，原本是想要在多项目中使用，但是后来没有项目可应用，就暂时搁置了，但是我觉得它还是很有价值的。项目整体流程没有得到完全的测试，可供参考，请不要在生产环境使用。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;fake-sms&lt;/code&gt;是一个用于测试基于短信的应用程序的模拟短信服务器，在项目开发时使用它来代替真实的短信发送，可以减少企业在测试环境中的成本。&lt;/p&gt;
+&lt;p&gt;默认情况下，&lt;code&gt;fake-sms&lt;/code&gt; 与 &lt;code&gt;Casdoor go-sms-sender&lt;/code&gt; 兼容。&lt;/p&gt;
+&lt;p&gt;🌐 在线体验: &lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://fake-sms.erguotou.me&quot;&gt;https://fake-sms.erguotou.me&lt;/a&gt; （家中服务器，暂时关闭）&lt;/p&gt;
+&lt;h2 id=&quot;🖼️-预览&quot;&gt;🖼️ 预览&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;https://github.com/erguotou520/fake-sms/blob/main/assets/screen1.png?raw=true&quot; alt=&quot;apps&quot;&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://github.com/erguotou520/fake-sms/blob/main/assets/notifications.png?raw=true&quot; alt=&quot;notifications&quot;&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>个人项目[rust-http-server]</title>
+    <link href="https://blog.erguotou.me/my-tool-http-server.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-tool-http-server.html</id>
+    <published>2025-02-12T05:29:00.000Z</published>
+    <updated>2025-02-12T05:29:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h1&gt;🚀 rust-http-server - 极简HTTP服务器&lt;/h1&gt;
+&lt;p&gt;多年没有更新博客了，不过工作期间倒是在做项目中提炼了一些项目和工具，现在开始整理下这些项目并记录下。&lt;/p&gt;
+&lt;p&gt;做前端的或许都知道&lt;code&gt;http-server&lt;/code&gt;或者&lt;code&gt;serve&lt;/code&gt;模块，它们都是用来快速启动一个http服务，方便本地开发调试和提供简单的文件服务。我也想复现一个，并学习下&lt;code&gt;Rust&lt;/code&gt;语言，于是就开始了入坑之旅。&lt;/p&gt;
+&lt;p&gt;为什么用Rust再造一个HTTP服务器？&lt;/p&gt;
+&lt;h2 id=&quot;🌟-项目背景：现有工具的痛点&quot;&gt;🌟 项目背景：现有工具的痛点&lt;/h2&gt;
+&lt;p&gt;作为前端开发者，你是否厌倦了这些场景？&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;每个项目都需要配置一次&lt;code&gt;nginx&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;调试nginx配置时频繁修改&lt;code&gt;.conf&lt;/code&gt;文件&lt;/li&gt;
+&lt;li&gt;启用压缩可能需要安装额外的&lt;code&gt;nginx&lt;/code&gt;模块&lt;/li&gt;
+&lt;li&gt;代理配置繁琐，SPA 项目每次都需要&lt;code&gt;try_files&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;想快速实现文件上传却要额外搭建服务&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;这就是我开发Rust HTTP Server的初衷 - 一个专为现代前端部署优化的全能服务器，在单二进制文件中集成了你需要的一切功能！&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>k8s集群中App无法访问网络问题排查</title>
+    <link href="https://blog.erguotou.me/k8s-network-refused.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/k8s-network-refused.html</id>
+    <published>2024-02-26T08:00:00.000Z</published>
+    <updated>2024-02-26T08:00:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;p&gt;在工作中使用&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://fireboom.io&quot;&gt;Fireboom&lt;/a&gt;构建镜像后，使用&lt;code&gt;k8s&lt;/code&gt;运行容器，发现应用无法访问网络，错误内容是:&lt;code&gt;dial tcp 10.14.228.89:9825: connect: connection refused&lt;/code&gt;，导致&lt;code&gt;Fireboom&lt;/code&gt;应用无法正常使用。多天排查后发现竟然是&lt;code&gt;Istio&lt;/code&gt;的问题。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>Flutter开发中遇到的问题总结</title>
+    <link href="https://blog.erguotou.me/flutter-study.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/flutter-study.html</id>
+    <published>2021-09-26T08:27:00.000Z</published>
+    <updated>2021-09-26T08:27:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;ol&gt;
+&lt;li&gt;
+&lt;p&gt;不要在&lt;code&gt;flutter&lt;/code&gt;中使用&lt;code&gt;/&lt;/code&gt;开头的路由，按照官网对于&lt;code&gt;initialRoute&lt;/code&gt;的介绍&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://api.flutter.dev/flutter/material/MaterialApp/initialRoute.html&quot;&gt;https://api.flutter.dev/flutter/material/MaterialApp/initialRoute.html&lt;/a&gt;，如果路由名由&lt;code&gt;/&lt;/code&gt;开头那么将会被分割成多份并以此进入，所以应用启动前必然会先进入&lt;code&gt;/&lt;/code&gt;对应的路由，而这可能产生一些不可控的问题。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;在使用&lt;code&gt;SharedPreferences.getInstance()&lt;/code&gt;方法前一定要先执行&lt;code&gt;WidgetsFlutterBinding.ensureInitialized()&lt;/code&gt;，否则会报&lt;code&gt;Null check operator used on a null value&lt;/code&gt;的错误。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;需要读取环境变量的值时，需要加在前面加 &lt;code&gt;const&lt;/code&gt;，否则读不出值，如 &lt;code&gt;const String.fromEnvironment(&apos;APP_ENV&apos;)&lt;/code&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;App 分享到微信 QQ 等，过程比较繁琐，需要先准备一个应用官网，不能太简单，需要有应用介绍、产品说明、隐私协议、用户协议、联系方式、备案信息等。&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;然后在 QQ 互联和微信开放平台分别注册一个移动应用。&lt;/p&gt;
+&lt;p&gt;接着按照苹果官网完成&lt;code&gt;Universal Links&lt;/code&gt;的准备和配置工作完成配置，接着在 QQ 互联和微信开放平台里填写&lt;code&gt;Universal Link&lt;/code&gt;地址，QQ 互联可以直接验证。&lt;/p&gt;
+&lt;p&gt;然后引用&lt;code&gt;wechat_kit&lt;/code&gt; &lt;code&gt;tencent_kit&lt;/code&gt;库，按照文档中的配置去操作，其中 微信在 &lt;code&gt;iOS&lt;/code&gt; 端还需要重写一个方法方法，否则无法正常分享，在&lt;code&gt;AppDelegate.swift&lt;/code&gt;文件里，重写后如下：&lt;/p&gt;
+&lt;figure class=&quot;highlight swift&quot;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&quot;gutter&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;17&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&quot;code&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;keyword&quot;&gt;import&lt;/span&gt; UIKit&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;keyword&quot;&gt;import&lt;/span&gt; Flutter&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;keyword&quot;&gt;@UIApplicationMain&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;keyword&quot;&gt;@objc&lt;/span&gt; &lt;span class=&quot;keyword&quot;&gt;class&lt;/span&gt; &lt;span class=&quot;title class_&quot;&gt;AppDelegate&lt;/span&gt;: &lt;span class=&quot;title class_ inherited__&quot;&gt;FlutterAppDelegate&lt;/span&gt;,&lt;span class=&quot;title class_ inherited__&quot;&gt;WXApiDelegate&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;  &lt;span class=&quot;keyword&quot;&gt;override&lt;/span&gt; &lt;span class=&quot;keyword&quot;&gt;func&lt;/span&gt; &lt;span class=&quot;title function_&quot;&gt;application&lt;/span&gt;(&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;    &lt;span class=&quot;keyword&quot;&gt;_&lt;/span&gt; &lt;span class=&quot;params&quot;&gt;application&lt;/span&gt;: &lt;span class=&quot;type&quot;&gt;UIApplication&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;    &lt;span class=&quot;params&quot;&gt;didFinishLaunchingWithOptions&lt;/span&gt; &lt;span class=&quot;params&quot;&gt;launchOptions&lt;/span&gt;: [&lt;span class=&quot;type&quot;&gt;UIApplication&lt;/span&gt;.&lt;span class=&quot;params&quot;&gt;LaunchOptionsKey&lt;/span&gt;: &lt;span class=&quot;keyword&quot;&gt;Any&lt;/span&gt;]&lt;span class=&quot;operator&quot;&gt;?&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;  ) -&amp;gt; &lt;span class=&quot;type&quot;&gt;Bool&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;    &lt;span class=&quot;type&quot;&gt;GeneratedPluginRegistrant&lt;/span&gt;.register(with: &lt;span class=&quot;keyword&quot;&gt;self&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;    &lt;span class=&quot;keyword&quot;&gt;return&lt;/span&gt; &lt;span class=&quot;keyword&quot;&gt;super&lt;/span&gt;.application(application, didFinishLaunchingWithOptions: launchOptions)&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;  &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;  &lt;span class=&quot;keyword&quot;&gt;override&lt;/span&gt; &lt;span class=&quot;keyword&quot;&gt;func&lt;/span&gt; &lt;span class=&quot;title function_&quot;&gt;application&lt;/span&gt;(&lt;span class=&quot;keyword&quot;&gt;_&lt;/span&gt; &lt;span class=&quot;params&quot;&gt;application&lt;/span&gt;: &lt;span class=&quot;type&quot;&gt;UIApplication&lt;/span&gt;, &lt;span class=&quot;params&quot;&gt;continue&lt;/span&gt; &lt;span class=&quot;params&quot;&gt;userActivity&lt;/span&gt;: &lt;span class=&quot;type&quot;&gt;NSUserActivity&lt;/span&gt;, &lt;span class=&quot;params&quot;&gt;restorationHandler&lt;/span&gt;: &lt;span class=&quot;keyword&quot;&gt;@escaping&lt;/span&gt; ([&lt;span class=&quot;type&quot;&gt;UIUserActivityRestoring&lt;/span&gt;]&lt;span class=&quot;operator&quot;&gt;?&lt;/span&gt;) -&amp;gt; &lt;span class=&quot;type&quot;&gt;Void&lt;/span&gt;) -&amp;gt; &lt;span class=&quot;type&quot;&gt;Bool&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;    &lt;span class=&quot;keyword&quot;&gt;return&lt;/span&gt; &lt;span class=&quot;type&quot;&gt;WXApi&lt;/span&gt;.handleOpenUniversalLink(userActivity ,delegate:&lt;span class=&quot;keyword&quot;&gt;self&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;  &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+</content>
+  </entry>
+  <entry>
+    <title>我的首个硬件开发</title>
+    <link href="https://blog.erguotou.me/my-first-hardware-develop.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/my-first-hardware-develop.html</id>
+    <published>2021-02-15T10:22:00.000Z</published>
+    <updated>2021-02-15T10:22:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h2 id=&quot;故事背景&quot;&gt;故事背景&lt;/h2&gt;
+&lt;p&gt;人到30，岁月的痕迹就会在身上体现出来。老婆大人一直很在意她的颈纹，说很难看（我倒是没有很在意啦😅），然后刷小红书看到颈纹治疗仪，看了下价格动辄上千，有的有2 3千，而且效果怎么样也不是很清楚。然后跟我说了这个事，也让我看下原理啥的。&lt;/p&gt;
+&lt;p&gt;经过一番调查，发现红光（波长720纳米左右）对于胶原蛋白确实有一定的促进左右，现在也有医院有专门的红光治疗，但是要排队，收费也不便宜。顺便说下搜索到的信息里也提到蓝光对于治疗痔疮有一定效果。而胶原蛋白在一些文章里也提到确实对于治疗颈纹有一定的效果。但是如果想完全靠这种方式治疗颈纹也是不可能的，更多的应该靠日常的行为（少低头玩手机📵）来规避，不过作为一种辅助治疗方法每天坚持下去应该还是有少许效果的（起码对于心理上有很大的提升作用，心美了人才美😄）。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>解决Optinal chaining会报no-unused-exceptions的错误</title>
+    <link href="https://blog.erguotou.me/eslint-optional-chaining-unused.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/eslint-optional-chaining-unused.html</id>
+    <published>2020-06-10T07:30:00.000Z</published>
+    <updated>2020-06-10T07:30:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h2 id=&quot;问题起源&quot;&gt;问题起源&lt;/h2&gt;
+&lt;p&gt;在使用&lt;code&gt;vue-cli&lt;/code&gt;生成的项目中可以直接使用可选链(Optional chaining)的写法，如&lt;code&gt;this.foo?.bar?.[0]?.()&lt;/code&gt;。但是有时候会报一个&lt;code&gt;no-unused-exceptions&lt;/code&gt;的错误，&lt;code&gt;eslint&lt;/code&gt;认为你这写法仅仅是一个表达式而不是函数调用。一开始就1/2处的时候就直接&lt;code&gt;eslint-disable-next-line&lt;/code&gt;忽略掉，但是多了后就在想不能老这么办啊，于是就上网搜索解决方法。&lt;/p&gt;
+&lt;h2 id=&quot;解决方法&quot;&gt;解决方法&lt;/h2&gt;
+&lt;p&gt;最终&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://github.com/eslint/eslint/issues/11045&quot;&gt;在这里&lt;/a&gt;看到解决方法，禁用&lt;code&gt;eslint&lt;/code&gt;的&lt;code&gt;no-unused-expressions&lt;/code&gt;规则，改为使用&lt;code&gt;babel&lt;/code&gt;的&lt;code&gt;babel/no-unused-expressions&lt;/code&gt;规则。应该是&lt;code&gt;eslint&lt;/code&gt;默认的规则还没有跟上时代，那&lt;code&gt;babel&lt;/code&gt;就说我来替你处理吧。也许以后&lt;code&gt;eslint&lt;/code&gt;升级了就可以不需要这么写了。&lt;/p&gt;
+</content>
+  </entry>
+  <entry>
+    <title>我是如何给Comunion开发环境做CI/CD的</title>
+    <link href="https://blog.erguotou.me/comunion-dev-ci-cd.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/comunion-dev-ci-cd.html</id>
+    <published>2020-05-26T04:00:00.000Z</published>
+    <updated>2020-05-26T04:00:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h2 id=&quot;项目介绍&quot;&gt;项目介绍&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;Comunion&lt;/code&gt;是一个分布式的协作网络，通过区块链的技术去重新组织生产力和劳动的交易模式，从而实现全球劳动力、资源的自由、高效的流通和交易的一个平台💕。详情可以&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://comunion.io&quot;&gt;查看官网&lt;/a&gt;。&lt;/p&gt;
+&lt;p&gt;目前我在项目中主要负责前端开发和自动化打包发布等工作👷。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>服务器数据备份方案</title>
+    <link href="https://blog.erguotou.me/server-data-backup.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/server-data-backup.html</id>
+    <published>2020-04-05T09:24:00.000Z</published>
+    <updated>2020-09-21T02:30:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;p&gt;由于服务器买的是一年，而一年后可能有各种不确定性因素，再加上可能的一些误操作，所以之前建立的&lt;code&gt;DevOps&lt;/code&gt;环境以及&lt;code&gt;Bitwarden&lt;/code&gt;需要做一个备份。&lt;s&gt;正好家里有黑群晖，就用它做数据备份吧&lt;/s&gt;。&lt;/p&gt;
+&lt;h3 id=&quot;最新备份方案&quot;&gt;最新备份方案&lt;/h3&gt;
+&lt;p&gt;由于之前一直是用家里的 nas 进行备份，导致不怎么用的 nas 一直开机且无法进入自动休眠模式，心疼，所以打算切换到线上备份方案。原本打算用 api 对接各种云服务，自己 coding，但忽然想起不是有最厉害的开源多端云同步工具&lt;code&gt;rclone&lt;/code&gt;么！那就用它做来备份吧。&lt;/p&gt;
+&lt;h3 id=&quot;安装&quot;&gt;安装&lt;/h3&gt;
+&lt;p&gt;按照官网教程，在服务器上安装&lt;code&gt;rclone&lt;/code&gt;&lt;/p&gt;
+&lt;figure class=&quot;highlight bash&quot;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&quot;gutter&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&quot;code&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;curl https://rclone.org/install.sh | &lt;span class=&quot;built_in&quot;&gt;sudo&lt;/span&gt; bash&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;</content>
+  </entry>
+  <entry>
+    <title>基于openwrt的家庭网络设置</title>
+    <link href="https://blog.erguotou.me/openwrt-setup.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/openwrt-setup.html</id>
+    <published>2020-04-05T05:29:00.000Z</published>
+    <updated>2020-04-05T05:29:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;p&gt;家里网络终于通了，开始要捣鼓起来了。&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;让宽带师傅改桥接（究竟有没有效果不知道）&lt;/li&gt;
+&lt;li&gt;openwrt软路由设置pppoe拨号，发现是100开头的内网地址，后面准备申请让电信给公网ip&lt;/li&gt;
+&lt;li&gt;前往 &lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://github.com/AdguardTeam/AdGuardHome/releases&quot;&gt;&lt;/a&gt; 下载最新版本，上传到软路由，解压并移动到&lt;code&gt;/usr/sbin&lt;/code&gt;目录，执行&lt;code&gt;AdGuardHome -s install&lt;/code&gt;完成服务安装并启动&lt;/li&gt;
+&lt;/ol&gt;</content>
+  </entry>
+  <entry>
+    <title>搭建一套k3s的集群环境</title>
+    <link href="https://blog.erguotou.me/rancher-k3s.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/rancher-k3s.html</id>
+    <published>2020-03-18T11:08:00.000Z</published>
+    <updated>2020-03-18T11:08:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h3 id=&quot;服务器组织&quot;&gt;服务器组织&lt;/h3&gt;
+&lt;p&gt;准备4个服务器，hostname如下&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;rancher-server&lt;/li&gt;
+&lt;li&gt;k3s-server&lt;/li&gt;
+&lt;li&gt;k3s-agent1&lt;/li&gt;
+&lt;li&gt;k3s-agent2&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;其中&lt;code&gt;rancher-server&lt;/code&gt;和&lt;code&gt;k3s-server&lt;/code&gt;2个节点配置稍微高点，&lt;code&gt;agent&lt;/code&gt;节点配置可以低点，1G内存也是够了。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>微信小程序开发填坑整理</title>
+    <link href="https://blog.erguotou.me/wechat-mina-note.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/wechat-mina-note.html</id>
+    <published>2020-02-21T05:52:00.000Z</published>
+    <updated>2020-02-21T05:52:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;open-data&lt;/code&gt;显示头像，希望加圆角，直接使用&lt;code&gt;border-radius&lt;/code&gt;不生效，需要再加&lt;code&gt;overflow:hidden&lt;/code&gt;，猜测为&lt;code&gt;open-data&lt;/code&gt;下还有子节点，而图片在子节点上，必须在父节点上加&lt;code&gt;overflow:hidden&lt;/code&gt;来隐藏超出部分&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;picker&lt;/code&gt;上设置&lt;code&gt;flex&lt;/code&gt;一类的样式无法直接应用到子节点上，需要在&lt;code&gt;picker&lt;/code&gt;内部再套一层带样式的&lt;code&gt;view&lt;/code&gt;，原因同上。例如&lt;figure class=&quot;highlight html&quot;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&quot;gutter&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&quot;code&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;tag&quot;&gt;&amp;lt;&lt;span class=&quot;name&quot;&gt;picker&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;  &lt;span class=&quot;tag&quot;&gt;&amp;lt;&lt;span class=&quot;name&quot;&gt;view&lt;/span&gt; &lt;span class=&quot;attr&quot;&gt;class&lt;/span&gt;=&lt;span class=&quot;string&quot;&gt;&amp;quot;flex ai-center&amp;quot;&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;    &lt;span class=&quot;tag&quot;&gt;&amp;lt;&lt;span class=&quot;name&quot;&gt;view&lt;/span&gt; &lt;span class=&quot;attr&quot;&gt;class&lt;/span&gt;=&lt;span class=&quot;string&quot;&gt;&amp;quot;child1&amp;quot;&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;span class=&quot;tag&quot;&gt;&amp;lt;/&lt;span class=&quot;name&quot;&gt;view&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;    &lt;span class=&quot;tag&quot;&gt;&amp;lt;&lt;span class=&quot;name&quot;&gt;view&lt;/span&gt; &lt;span class=&quot;attr&quot;&gt;class&lt;/span&gt;=&lt;span class=&quot;string&quot;&gt;&amp;quot;child2&amp;quot;&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;span class=&quot;tag&quot;&gt;&amp;lt;/&lt;span class=&quot;name&quot;&gt;view&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;  &lt;span class=&quot;tag&quot;&gt;&amp;lt;/&lt;span class=&quot;name&quot;&gt;view&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;tag&quot;&gt;&amp;lt;/&lt;span class=&quot;name&quot;&gt;picker&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>利用Traefik搭建超简单的DevOps平台</title>
+    <link href="https://blog.erguotou.me/traefik-devops.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/traefik-devops.html</id>
+    <published>2020-02-16T06:38:00.000Z</published>
+    <updated>2020-02-16T06:38:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;p&gt;又是好久没有写博客了，忽然有点自己不知道继续往哪个方向发展，一会搞搞Flutter，一会又玩玩Docker，有时又想做些框架沉淀，很多东西都没深入做下去。正好之前搞的DevOps平台最近需要做些扩展，就花点时间把这次经验记录下来方便以后查看😂。&lt;/p&gt;
+&lt;h2 id=&quot;首先，做什么？为什么做？&quot;&gt;首先，做什么？为什么做？&lt;/h2&gt;
+&lt;p&gt;还是DevOps，还是为了简化开发，还是低端机器，所以选择的方案依然是Gogs+drone。但是这次的方案有别于之前的Dokku，而是使用&lt;code&gt;traefik&lt;/code&gt;作为网关服务器并且提供自动设置HTTPS的功能。先看下什么是&lt;code&gt;traefik&lt;/code&gt;：&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>CentOS7升级OpenSSH</title>
+    <link href="https://blog.erguotou.me/centos7-update-openssh.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/centos7-update-openssh.html</id>
+    <published>2019-06-13T03:51:00.000Z</published>
+    <updated>2019-06-13T03:51:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;h2 id=&quot;当前状态&quot;&gt;当前状态&lt;/h2&gt;
+&lt;p&gt;查看openssh版本 &lt;code&gt;ssh -V&lt;/code&gt;，查看openssl版本&lt;code&gt;openssl version&lt;/code&gt;，记录当前版本号以便升级后做对比。&lt;/p&gt;
+&lt;h2 id=&quot;开启Telnet&quot;&gt;开启Telnet&lt;/h2&gt;
+&lt;p&gt;升级ssh的过程中可能导致ssh无法登录，所以最好先开着Telnet。&lt;/p&gt;
+&lt;figure class=&quot;highlight bash&quot;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&quot;gutter&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;12&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&quot;code&quot;&gt;&lt;pre&gt;&lt;span class=&quot;line&quot;&gt;yum install xinetd telnet-server -y&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;systemctl &lt;span class=&quot;built_in&quot;&gt;enable&lt;/span&gt; xinetd.service&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;systemctl &lt;span class=&quot;built_in&quot;&gt;enable&lt;/span&gt; telnet.socket&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;systemctl start telnet.socket&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;systemctl start xinetd&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;comment&quot;&gt;# 允许root登录&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;built_in&quot;&gt;echo&lt;/span&gt;  &lt;span class=&quot;string&quot;&gt;&amp;#x27;pts/0&amp;#x27;&lt;/span&gt;  &amp;gt;&amp;gt;/etc/securetty&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;built_in&quot;&gt;echo&lt;/span&gt; &lt;span class=&quot;string&quot;&gt;&amp;#x27;pts/1&amp;#x27;&lt;/span&gt; &amp;gt;&amp;gt;/etc/securetty&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;systemctl restart xinetd.service&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;comment&quot;&gt;# 防火墙添加过滤&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;firewall-cmd --add-service=telnet --zone=public --permanent&lt;/span&gt;&lt;br&gt;&lt;span class=&quot;line&quot;&gt;&lt;span class=&quot;comment&quot;&gt;# 确认下telnet是否可以登录成功&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;</content>
+  </entry>
+  <entry>
+    <title>黑苹果安装记录</title>
+    <link href="https://blog.erguotou.me/black-mac-os.html" rel="alternate"/>
+    <id>https://blog.erguotou.me/black-mac-os.html</id>
+    <published>2019-05-14T15:10:00.000Z</published>
+    <updated>2019-05-14T15:10:00.000Z</updated>
+    <author><name>二锅头</name></author>
+    <content type="html">&lt;p&gt;因工作原因换台电脑，作为开发人员，肯定是优先Mac的，其次是Linux系，但Linux系系统在软件工具生态上还有些不足，而Mac无疑是最佳选择。虽然黑苹果可能会遇到一些意外事故，但是也挡不住我对它的喜爱，哈哈。&lt;/p&gt;
+&lt;p&gt;以下介绍基本都是参照&lt;a target=&quot;_blank&quot; rel=&quot;noopener&quot; href=&quot;https://www.tonymacx86.com/threads/unibeast-install-macos-mojave-on-any-supported-intel-based-pc.259381/#create_unibeast&quot;&gt;https://www.tonymacx86.com/threads/unibeast-install-macos-mojave-on-any-supported-intel-based-pc.259381/#create_unibeast&lt;/a&gt;得来，有能力的还是去&lt;code&gt;tonymacx86&lt;/code&gt;好好研究一番。&lt;/p&gt;</content>
+  </entry>
+</feed>

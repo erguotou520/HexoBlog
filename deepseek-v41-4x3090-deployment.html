@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>DeepSeek V4.1 上 4×RTX 3090：视觉链路的两个坑和修复 - 云帆在途</title><link rel="manifest" href="/manifest.json"><meta name="application-name" content="云帆在途"><meta name="msapplication-TileImage" content="/images/favicon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="云帆在途"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="description" content="把带视觉的多模态大模型（DeepSeek V4.1，748B）部署在一台 4 张消费级 RTX 3090 的机器上，做成能聊天、能发图的服务。过程中踩了两个&amp;quot;不报错、只是悄悄错&amp;quot;的坑：一个是视觉编码器里的线程竞态，数值偶尔会飘；另一个是发一张稍大的图直接崩出 cuBLAS status 13，小图却全部正常。两个都修掉了，一个一行代码，一个五行。最终效果：1554×1078 的"><meta property="og:type" content="blog"><meta property="og:title" content="DeepSeek V4.1 上 4×RTX 3090：视觉链路的两个坑和修复"><meta property="og:url" content="https://blog.erguotou.me/deepseek-v41-4x3090-deployment.html"><meta property="og:site_name" content="云帆在途"><meta property="og:description" content="把带视觉的多模态大模型（DeepSeek V4.1，748B）部署在一台 4 张消费级 RTX 3090 的机器上，做成能聊天、能发图的服务。过程中踩了两个&amp;quot;不报错、只是悄悄错&amp;quot;的坑：一个是视觉编码器里的线程竞态，数值偶尔会飘；另一个是发一张稍大的图直接崩出 cuBLAS status 13，小图却全部正常。两个都修掉了，一个一行代码，一个五行。最终效果：1554×1078 的"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://blog.erguotou.me/img/og_image.png"><meta property="article:published_time" content="2026-10-29T06:00:00.000Z"><meta property="article:author" content="二锅头"><meta property="article:tag" content="DeepSeek"><meta property="article:tag" content="硬件"><meta property="article:tag" content="推理部署"><meta property="twitter:card" content="summary"><meta property="twitter:image:src" content="https://blog.erguotou.me/img/og_image.png"><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","mainEntityOfPage":{"@type":"WebPage","@id":"https://blog.erguotou.me/deepseek-v41-4x3090-deployment.html"},"headline":"DeepSeek V4.1 上 4×RTX 3090：视觉链路的两个坑和修复","image":["https://blog.erguotou.me/img/og_image.png"],"datePublished":"2026-10-29T06:00:00.000Z","author":{"@type":"Person","name":"二锅头"},"publisher":{"@type":"Organization","name":"云帆在途","logo":{"@type":"ImageObject","url":"https://blog.erguotou.me/images/favicon.png"}},"description":"把带视觉的多模态大模型（DeepSeek V4.1，748B）部署在一台 4 张消费级 RTX 3090 的机器上，做成能聊天、能发图的服务。过程中踩了两个&quot;不报错、只是悄悄错&quot;的坑：一个是视觉编码器里的线程竞态，数值偶尔会飘；另一个是发一张稍大的图直接崩出 cuBLAS status 13，小图却全部正常。两个都修掉了，一个一行代码，一个五行。最终效果：1554×1078 的"}</script><link rel="canonical" href="https://blog.erguotou.me/deepseek-v41-4x3090-deployment.html"><link rel="alternate" href="/atom.xml" title="云帆在途" type="application/atom+xml"><link rel="icon" href="/images/favicon.png"><link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/5.9.0/css/all.min.css"><link data-pjax rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/highlight.js/11.7.0/styles/atom-one-light.min.css"><link rel="stylesheet" href="https://fonts.loli.net/css2?family=Ubuntu:wght@400;600&amp;family=Source+Code+Pro"><link data-pjax rel="stylesheet" href="/css/default.css"><style>body>.footer,body>.navbar,body>.section{opacity:0}</style><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/lightgallery/1.10.0/css/lightgallery.min.css"><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/justifiedGallery/3.8.1/css/justifiedGallery.min.css"><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/outdated-browser/1.1.5/outdatedbrowser.min.css"><style>.pace{-webkit-pointer-events:none;pointer-events:none;-webkit-user-select:none;-moz-user-select:none;user-select:none}.pace-inactive{display:none}.pace .pace-progress{background:#3273dc;position:fixed;z-index:2000;top:0;right:100%;width:100%;height:2px}</style><script src="https://cdnjs.loli.net/ajax/libs/pace/1.2.4/pace.min.js"></script><!-- hexo injector head_end start --><script>
+  (function () {
+      function switchTab() {
+          if (!location.hash) {
+            return;
+          }
+
+          const id = '#' + CSS.escape(location.hash.substring(1));
+          const $tabMenu = document.querySelector(`.tabs a[href="${id}"]`);
+          if (!$tabMenu) {
+            return;
+          }
+
+          const $tabMenuContainer = $tabMenu.parentElement.parentElement;
+          Array.from($tabMenuContainer.children).forEach($menu => $menu.classList.remove('is-active'));
+          Array.from($tabMenuContainer.querySelectorAll('a'))
+              .map($menu => document.getElementById($menu.getAttribute("href").substring(1)))
+              .forEach($content => $content.classList.add('is-hidden'));
+
+          if ($tabMenu) {
+              $tabMenu.parentElement.classList.add('is-active');
+          }
+          const $activeTab = document.querySelector(id);
+          if ($activeTab) {
+              $activeTab.classList.remove('is-hidden');
+          }
+      }
+      switchTab();
+      window.addEventListener('hashchange', switchTab, false);
+  })();
+  </script><!-- hexo injector head_end end --><meta name="generator" content="Hexo 7.3.0"></head><body class="is-2-column"><nav class="navbar navbar-main"><div class="container navbar-container"><div class="navbar-brand justify-content-center"><a class="navbar-item navbar-logo" href="/"><img src="/images/favicon.png" alt="云帆在途" height="28"></a></div><div class="navbar-menu"><div class="navbar-start"><a class="navbar-item" href="/">主页</a><a class="navbar-item" href="/archives">文章</a><a class="navbar-item" href="/tags">标签</a></div><div class="navbar-end"><a class="navbar-item search" title="搜索" href="javascript:;"><i class="fas fa-search"></i></a></div></div></div></nav><section class="section"><div class="container"><div class="columns"><div class="column order-2 column-main is-8-tablet is-8-desktop is-8-widescreen"><div class="card"><article class="card-content article" role="article"><div class="article-meta is-size-7 is-uppercase level is-mobile"><div class="level-left"><span class="level-item"><time dateTime="2026-10-29T06:00:00.000Z" title="10/29/2026, 2:00:00 PM">2026-10-29</time>发表</span><span class="level-item">20 分钟读完 (大约3024个字)</span></div></div><h1 class="title is-3 is-size-4-mobile">DeepSeek V4.1 上 4×RTX 3090：视觉链路的两个坑和修复</h1><div class="content"><p>把带视觉的多模态大模型（DeepSeek V4.1，748B）部署在一台 4 张消费级 RTX 3090 的机器上，做成能聊天、能发图的服务。过程中踩了两个&quot;不报错、只是悄悄错&quot;的坑：一个是视觉编码器里的线程竞态，数值偶尔会飘；另一个是发一张稍大的图直接崩出 <code>cuBLAS status 13</code>，小图却全部正常。两个都修掉了，一个一行代码，一个五行。最终效果：1554×1078 的大图完整跑通，25 秒出 601 个 token（31.2 tok/s），模型对图片内容的描述准确无误。</p>
+<span id="more"></span>
+<h2 id="结论一览">结论一览</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模型</td>
+<td>DeepSeek-V4.1-Flash-1017（748B MoE，MIT），Maya-S 量化（专家 2-3 bit，约 340GB，与原版 92.6% 同 token）</td>
+</tr>
+<tr>
+<td>硬件</td>
+<td>4× RTX 3090 24G（GDDR6X），Linux + CUDA 12.1，单机</td>
+</tr>
+<tr>
+<td>软件</td>
+<td>开源项目 <a target="_blank" rel="noopener" href="https://github.com/mw00/project-maya">Project Maya</a>（引擎 <code>maya-ds4</code>，基于 llama.cpp/ggml，参考 exllamav3），不是纯自研</td>
+</tr>
+<tr>
+<td>部署方式</td>
+<td>setup 脚本自动下载模型并自调，起服务后网页聊天 + OpenAI 兼容 API 两用</td>
+</tr>
+<tr>
+<td>坑 1</td>
+<td>视觉编码器 <code>qkv_rope</code> 核内线程竞态，数值误差一度 ~10.5%，一行修复后降到 0.15%</td>
+</tr>
+<tr>
+<td>坑 2</td>
+<td>大图触发 attention 分块缓冲区越界写，异步非法访存污染 CUDA context，报 <code>cuBLAS status 13</code>，五行修复</td>
+</tr>
+<tr>
+<td>最终效果</td>
+<td>1554×1078 大图（8547 个视觉 token）全链路正常：601 tokens / 25s，31.2 tok/s，图文描述准确，日志零报错</td>
+</tr>
+</tbody>
+</table>
+<h2 id="一、部署：模型、引擎和启动方式">一、部署：模型、引擎和启动方式</h2>
+<p>先说清楚这不是纯自研：跑模型用的是开源项目 <a target="_blank" rel="noopener" href="https://github.com/mw00/project-maya"><strong>Project Maya</strong></a>（Peasant Smith 主导、社区共同维护），它就是专门干一件事的——让这类几百 B 的 MoE 大模型跑在消费级显卡上。我们的引擎构建基于它的 v1.1.30，另外做了几处本地修改（数值对齐调试用），两个坑的修复也只在本地构建里，还没有提交上游。</p>
+<p><strong>模型</strong>：DeepSeek 开源的 <strong>DeepSeek-V4.1-Flash-1017</strong>（748B 参数，MoE，MIT 协议）。用的量化包是 Project Maya 自研的 <strong>Maya-S</strong>：专家层压到 2-3 bit，连同 Engram 表约 340GB，和原版模型 92.6% 的 token 选择一致。视觉部分用的是 DeepSeek 官方 vision tower（约 1GB 的 checkpoint，在第一张卡上占约 320MB 显存）。</p>
+<p><strong>硬件</strong>：一台 4× RTX 3090 24G 的服务器（GDDR6X 消费级卡，无 ECC），Linux + CUDA 12.1。96GB 显存装不下整个模型，靠的是 Project Maya 的<strong>专家分层</strong>思路：MoE 每个 token 只激活一小部分专家，所以把最常用的专家放 GPU、次热的放系统内存、剩下的留在 NVMe SSD 上按聊天需求随取随换，显存和内存越大越快。</p>
+<p><strong>引擎的技术底座</strong>（README 里都写明了，也列在 third_party 里）：张量层基于 <strong>llama.cpp / ggml</strong>，EXL3 量化路径参考了 <strong>exllamav3</strong>，视觉编码器是引擎自己写的 CUDA 核。</p>
+<p><strong>部署步骤</strong>其实很轻：</p>
+<ol>
+<li>克隆 Project Maya，跑 <code>./setup.sh</code>：自动下载对应模型包，测量你的 GPU / CPU / 内存 / SSD，自动选配置（我们这台选了 256K 上下文）；</li>
+<li>启动后本地起一个端口（我们用 8001），同一个地址上同时挂<strong>网页聊天界面</strong>和标准 <strong>OpenAI 兼容 API</strong>（<code>/v1/chat/completions</code>）。我们这台的引擎参数：<code>--tp 2</code>（张量并行）+ <code>--layer-split auto</code>（层自动切分到多卡）+ <code>--vision on</code> + <code>--dspark on</code>（用模型自带的 DSpark drafter 做推测解码）。</li>
+</ol>
+<p>发一张图的请求大概长这样：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">curl -X POST http://127.0.0.1:8001/v1/chat/completions \</span><br><span class="line">  -H <span class="string">&quot;Authorization: Bearer <span class="variable">$API_KEY</span>&quot;</span> -H <span class="string">&quot;Content-Type: application/json&quot;</span> \</span><br><span class="line">  -d @req.json   <span class="comment"># content 里放 &#123;&quot;type&quot;:&quot;image_url&quot;,&quot;image_url&quot;:&#123;&quot;url&quot;:&quot;data:image/png;base64,...&quot;&#125;&#125;</span></span><br></pre></td></tr></table></figure>
+<p>模型加载大约 7~20 分钟（看磁盘热度），加载完浏览器打开端口就能聊天。</p>
+<p>部署本身很顺，坑都出在<strong>视觉链路</strong>——也就是图片进视觉编码器、算完交给语言模型的那一段。下面两个坑都在这段里。</p>
+<h2 id="二、坑-1：数值-偶尔会飘-的线程竞态">二、坑 1：数值&quot;偶尔会飘&quot;的线程竞态</h2>
+<p><strong>症状</strong>：视觉编码器逐块和 CPU 参考实现做数值对比（把 GPU 算出的每层输出 dump 下来，和 CPU 版本算 L2 相对误差），发现 <code>qkv</code> + RoPE 那一步的块误差高达 <strong>10.5%</strong>（正常应该小于 0.2%）。诡异的是它不是每次都错——有的块好，有的块坏。</p>
+<p><strong>原因</strong>：典型的 CUDA 核内竞态。<code>qkv_rope_kernel</code> 里两个线程会同时碰同一块内存，谁先谁后不确定，于是结果看运气。这种 bug 用&quot;跑一遍看对不对&quot;永远抓不全，只能靠逐块数值对比暴露出来。</p>
+<p><strong>修复</strong>：一行代码（调整该处的同步/访问方式，消除共享写入的竞争）。</p>
+<p><strong>验证</strong>：同一张图、同一块，L2 相对误差从 <code>1.048e-01</code>（10.5%）降到 <code>1.498e-03</code>（0.15%），改善约 70 倍，且后续所有块稳定达标。</p>
+<p>这个坑的教训放最后说。先讲更要命的第二个。</p>
+<h2 id="三、坑-2：大图一崩，报-cuBLAS-status-13">三、坑 2：大图一崩，报 <code>cuBLAS status 13</code></h2>
+<p><strong>症状</strong>：小图（视觉 token 数 N 较小）一切正常。换一张 1554×1078 的大图，视觉编码器跑完后，紧接着的线性层矩阵乘直接报错：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">vision: cublasGemmEx(...): cuBLAS status 13</span><br></pre></td></tr></table></figure>
+<p><code>status 13</code> 是 <code>CUBLAS_STATUS_EXECUTION_FAILED</code>。生成中止，0 token。而且报错的位置在<strong>视觉编码器之后的第一个 cuBLAS 调用</strong>（l=0 的 <code>w1</code> 矩阵乘）——但那里代码没问题，它只是&quot;第一个倒霉蛋&quot;。</p>
+<h3 id="排查：为什么小图没事、大图必崩？">排查：为什么小图没事、大图必崩？</h3>
+<p>关键数字：这张 1554×1078 的图切成 <strong>8547 个视觉 token</strong>（111×77 的 patch 网格）。而小图最多才 1500 来个。</p>
+<p>引擎的 attention 是分块算的：一次只处理 <code>qb</code> 行查询，算完这一&quot;块&quot;再算下一块（专业点叫 piece/tiling）。对应的中间缓冲区 <code>s_</code>（注意力分数）和 <code>p_</code>（softmax 概率）也按&quot;一块&quot;的大小分配——<strong>桌面只铺得下一张纸</strong>。</p>
+<p>问题出在索引上：部署构建里的代码给这两个缓冲区寻址时用的是 <code>q0 * N</code>（“你是第几块 × 总行数”），等于<strong>按全矩阵 N×N 的方式去摆一个只有一块大小的缓冲区</strong>。</p>
+<ul>
+<li>N ≤ 3535 时：<code>N²</code> 不超过缓冲区大小，而且永远只有<strong>一块</strong>（q0 恒为 0，偏移量是 0），天衣无缝。之前所有测试图都在这个安全区里，所以一直没暴露；</li>
+<li>N = 8547 时：<code>qb = 1462</code>，一共 6 块。第 2 块（q0=1462）开始，写入起点 1462×8547 = 1250 万个 float，<strong>已经超出 1249.7 万 float 的分配</strong>；最后一块要写到 7300 万 float（约 292MB）——整个缓冲区被反复越界写穿。</li>
+</ul>
+<h3 id="为什么报的是-cuBLAS-13？">为什么报的是 cuBLAS 13？</h3>
+<p>GPU 的越界写不一定会当场崩。它的真实路径是：</p>
+<ol>
+<li>越界先踩坏相邻的已提交显存——<strong>静默破坏</strong>，毫无报错；</li>
+<li>踩到未提交/受保护的地址时，触发<strong>异步非法访存</strong>（illegal memory access）；</li>
+<li>一旦发生过非法访存，<strong>整个 CUDA context 就被&quot;污染&quot;了</strong>——这个进程之后做任何 CUDA 操作都会失败；</li>
+<li>于是视觉编码之后的第一个 cuBLAS 调用（<code>w1</code> 矩阵乘）成为第一个&quot;替罪羊&quot;，报出 <code>status 13</code>。</li>
+</ol>
+<p>也就是说：<strong>错误发生在 attention 的 S/P 矩阵上，爆炸却在下一个矩阵乘，而且报错信息里没有任何&quot;越界&quot;字样</strong>。这就是它难查的地方。</p>
+<h3 id="顺带揪出的-误导报错">顺带揪出的&quot;误导报错&quot;</h3>
+<p>排查中还有一条 <code>LAUNCH FAIL S-gemm: invalid argument</code> 的日志，一度以为是启动参数问题。查下来是另一处 bug 的连带效应：调试用的 dump 把尺寸写成了 <code>N×N</code>（实际缓冲区只有&quot;一块&quot;大），<code>cudaMemcpy</code> 读越界被驱动拦下返回 <code>invalid argument</code>——但 dump 函数<strong>静默吞掉了这个错误</strong>，错误状态留在 CUDA 里，被<strong>下一次</strong>操作（S-gemm 的探针）冒领报告。表象在 A 处，根因在 B 处，还隔了一步。</p>
+<h3 id="修复：五行">修复：五行</h3>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>改动</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S-gemm 的 C 指针</td>
+<td><code>s_ + q0*N</code> → <code>s_</code></td>
+<td>缓冲区是&quot;一块&quot;大小，从块首开始写，内核内部自己按块号偏移</td>
+</tr>
+<tr>
+<td>softmax 调用</td>
+<td><code>s_ + q0*N</code>、<code>p_ + q0*N</code> → 基址 <code>s_</code>、<code>p_</code></td>
+<td>同上，softmax 内核按 <code>blockIdx.x</code> 内部寻址</td>
+</tr>
+<tr>
+<td>PV-gemm 的 B 指针</td>
+<td><code>p_ + q0*N</code> → <code>p_</code></td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code>y0</code> dump 尺寸</td>
+<td><code>N*H3</code> → <code>rb_*H3</code></td>
+<td>dump 范围不能超过分配</td>
+</tr>
+<tr>
+<td><code>s0</code>/<code>p0</code> dump 尺寸</td>
+<td><code>N*N</code> → <code>qb*N</code></td>
+<td>同上</td>
+</tr>
+</tbody>
+</table>
+<p>核心就一句话：<strong>piece 缓冲区按块复用，索引就该从块首（基址）开始，<code>q0*N</code> 的全局偏移是多余的</strong>。每块完整算完（S → softmax → PV → 输出映射回全局行号）才换下一块，所以去掉偏移后复用是安全的。</p>
+<h2 id="四、验证">四、验证</h2>
+<p>修完重编（增量编译，md5 变化确认新二进制生效）、重启引擎，用<strong>同尺寸 1554×1078</strong> 的图（8547 个视觉 token、6 个块，和原图完全相同的代码路径）重发：</p>
+<table>
+<thead>
+<tr>
+<th>检查项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HTTP 状态</td>
+<td>200，自然结束（非报错中止）</td>
+</tr>
+<tr>
+<td>生成量</td>
+<td><strong>601 tokens / 25 秒，31.2 tok/s</strong>，专家缓存命中 79.6%</td>
+</tr>
+<tr>
+<td>内容正确性</td>
+<td>模型准确描述图中三个色块：左上红矩形、中部绿椭圆、右下蓝矩形，位置颜色全对</td>
+</tr>
+<tr>
+<td>日志</td>
+<td><code>LAUNCH FAIL</code>、<code>cuBLAS status</code>、<code>illegal memory</code> 出现次数全为 <strong>0</strong></td>
+</tr>
+<tr>
+<td>softmax 数学</td>
+<td>dump 出的 1462 行概率，<strong>每行和都在 0.9997~1.0003</strong>，注意力计算数学上完全正确</td>
+</tr>
+<tr>
+<td>系统层</td>
+<td>内核日志无 Xid、无非法访存记录</td>
+</tr>
+<tr>
+<td>后续健康</td>
+<td>紧接着发小图请求，同样正常，context 无污染</td>
+</tr>
+</tbody>
+</table>
+<p>各级输出的 dump 文件都留档备查了，想复查任何一层的数值都可以。</p>
+<h2 id="五、总结">五、总结</h2>
+<ol>
+<li><strong>越界写是最阴险的 bug</strong>：它不在出错的地方崩，而是先静默踩坏一片内存，再让&quot;下一个操作&quot;替它报错。<code>cuBLAS status 13</code> 里没有任何&quot;越界&quot;字样，顺着报错位置查会一直在死胡同里打转——得反过来想&quot;谁污染了 context&quot;。</li>
+<li><strong>&quot;小数据上正常&quot;不等于正确</strong>。<code>N ≤ 3535</code> 这个安全阈值把 bug 完美掩护了很久，直到一张 1554×1078 的图。边界条件（分块数 &gt; 1）必须被测试覆盖。</li>
+<li><strong>CUDA 调试的命根子是数值对比</strong>：把每层输出 dump 下来和 CPU 参考实现比，两个坑都是这么逮住的。竞态表现为&quot;误差忽高忽低&quot;，越界表现为&quot;误差爆表 + 系统级非法访存&quot;。</li>
+<li><strong>静默吞错是大忌</strong>：dump 函数把 <code>invalid argument</code> 吞掉不记日志，才让排查多绕了一步。调试代码也必须有日志。</li>
+</ol>
+<p>最后说结论：748B 的 DeepSeek V4.1 用 4 张消费级 3090 单机跑起来是完全可行的，靠的是 Project Maya 的专家分层（GPU→内存→SSD）+ 低比特量化；大图视觉链路修完全通，解码 31 tok/s 左右，网页和 API 两种入口都正常。如果你也在消费级显卡上跑这类带视觉的大模型、又碰上 <code>cuBLAS status 13</code>，大概率是视觉链路里有越界写，可以按本文的路子从&quot;谁污染了 context&quot;查起。</p>
+</div><div class="article-licensing box"><div class="licensing-title"><p>DeepSeek V4.1 上 4×RTX 3090：视觉链路的两个坑和修复</p><p><a href="https://blog.erguotou.me/deepseek-v41-4x3090-deployment.html">https://blog.erguotou.me/deepseek-v41-4x3090-deployment.html</a></p></div><div class="licensing-meta level is-mobile"><div class="level-left"><div class="level-item is-narrow"><div><h6>作者</h6><p>二锅头</p></div></div><div class="level-item is-narrow"><div><h6>发布于</h6><p>2026-10-29</p></div></div><div class="level-item is-narrow"><div><h6>许可协议</h6><p><a class="icons" rel="noopener" target="_blank" title="Creative Commons" href="https://creativecommons.org/"><i class="icon fab fa-creative-commons"></i></a><a class="" rel="noopener" target="_blank" title="CC BY-NC-SA 4.0" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p></div></div></div></div></div><div class="article-tags is-size-7 mb-4"><span class="mr-2">#</span><a class="link-muted mr-2" rel="tag" href="/tags/DeepSeek/">DeepSeek</a><a class="link-muted mr-2" rel="tag" href="/tags/%E7%A1%AC%E4%BB%B6/">硬件</a><a class="link-muted mr-2" rel="tag" href="/tags/%E6%8E%A8%E7%90%86%E9%83%A8%E7%BD%B2/">推理部署</a></div><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/social-share.js/1.0.16/css/share.min.css"><div class="social-share"></div><script src="https://cdnjs.loli.net/ajax/libs/social-share.js/1.0.16/js/social-share.min.js"></script></article></div><nav class="post-navigation mt-4 level is-mobile"><div class="level-start"><a class="article-nav-prev level level-item link-muted" href="/my-project-ventositeproxy.html"><i class="level-item fas fa-chevron-left"></i><span class="level-item">个人项目[VentoSiteProxy]：基于 Pingora 的反代网关，替代 Nginx Proxy Manager</span></a></div><div class="level-end"><a class="article-nav-next level level-item link-muted" href="/jev-27b-vl-deployment.html"><span class="level-item">JEV-27B-VL 决策服务全记录：零训练部署 + 7800 题完整评测（45.8 → 97.9）</span><i class="level-item fas fa-chevron-right"></i></a></div></nav><div class="card" id="comments"><div class="card-content"><h3 class="title is-5">评论</h3><p style="margin-bottom:0;color:#666">原 Gitment 评论服务已停止维护，欢迎前往 <a href="https://github.com/erguotou520/HexoBlog/issues" target="_blank" rel="noopener">GitHub Issues</a> 继续讨论本文。</p></div></div></div><div class="column column-left is-4-tablet is-4-desktop is-4-widescreen  order-1 is-sticky"><div class="card widget" data-type="profile"><div class="card-content"><nav class="level"><div class="level-item has-text-centered flex-shrink-1"><div><figure class="image is-128x128 mx-auto mb-2"><img class="avatar is-rounded" src="/images/avatar.png" alt="二锅头"></figure><p class="title is-size-4 is-block" style="line-height:inherit;">二锅头</p><p class="is-size-6 is-block">不正经的前端</p><p class="is-size-6 is-flex justify-content-center"><i class="fas fa-map-marker-alt mr-1"></i><span>China</span></p></div></div></nav><nav class="level is-mobile"><div class="level-item has-text-centered is-marginless"><div><p class="heading">文章</p><a href="/archives/"><p class="title">63</p></a></div></div><div class="level-item has-text-centered is-marginless"><div><p class="heading">分类</p><a href="/categories/"><p class="title">0</p></a></div></div><div class="level-item has-text-centered is-marginless"><div><p class="heading">标签</p><a href="/tags/"><p class="title">96</p></a></div></div></nav><div class="level"><a class="level-item button is-primary is-rounded" href="http://github.com/erguotou520" target="_blank" rel="me noopener">关注我</a></div><div class="level is-mobile is-multiline"><a class="level-item button is-transparent is-marginless" target="_blank" rel="me noopener" title="Github" href="http://github.com/erguotou520"><i class="fab fa-github"></i></a><a class="level-item button is-transparent is-marginless" target="_blank" rel="me noopener" title="RSS" href="/atom.xml"><i class="fas fa-rss"></i></a></div></div></div><div class="card widget" data-type="tags"><div class="card-content"><div class="menu"><h3 class="menu-label">标签</h3><div class="field is-grouped is-grouped-multiline"><div class="control"><a class="tags has-addons" href="/tags/3D%E6%89%93%E5%8D%B0/"><span class="tag">3D打印</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Android/"><span class="tag">Android</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Api/"><span class="tag">Api</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Arduino/"><span class="tag">Arduino</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Atom/"><span class="tag">Atom</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Atom-plugin/"><span class="tag">Atom-plugin</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Bun/"><span class="tag">Bun</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/CI/"><span class="tag">CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/CI-CD/"><span class="tag">CI/CD</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Chromium/"><span class="tag">Chromium</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Cloudflare/"><span class="tag">Cloudflare</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Comunion/"><span class="tag">Comunion</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/cookie/"><span class="tag">Cookie</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Debug/"><span class="tag">Debug</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/DeepSeek/"><span class="tag">DeepSeek</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/drone/"><span class="tag">Drone</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/electron/"><span class="tag">Electron</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/ElysiaJS/"><span class="tag">ElysiaJS</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Firebase/"><span class="tag">Firebase</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Fonts/"><span class="tag">Fonts</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Frontend/"><span class="tag">Frontend</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Ghost/"><span class="tag">Ghost</span><span class="tag">10</span></a></div><div class="control"><a class="tags has-addons" href="/tags/git/"><span class="tag">Git</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Github/"><span class="tag">Github</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Github-Actions/"><span class="tag">Github Actions</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Gitlab-CI/"><span class="tag">Gitlab CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Hexo/"><span class="tag">Hexo</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/LLM/"><span class="tag">LLM</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/LoRA/"><span class="tag">LoRA</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Nginx/"><span class="tag">Nginx</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/NodeJs/"><span class="tag">NodeJs</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/OpenAPI/"><span class="tag">OpenAPI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Pingora/"><span class="tag">Pingora</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Qwen3-8/"><span class="tag">Qwen3.8</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Raspberry/"><span class="tag">Raspberry</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Rust/"><span class="tag">Rust</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/SDK/"><span class="tag">SDK</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/SSH/"><span class="tag">SSH</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/STM32/"><span class="tag">STM32</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Swiftype/"><span class="tag">Swiftype</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Travis-CI/"><span class="tag">Travis CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/TravisCI/"><span class="tag">TravisCI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Vps/"><span class="tag">Vps</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/adguard-home/"><span class="tag">adguard home</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/backup/"><span class="tag">backup</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/bitwarden/"><span class="tag">bitwarden</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/centos/"><span class="tag">centos</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/devops/"><span class="tag">devops</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/doc/"><span class="tag">doc</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/dokku/"><span class="tag">dokku</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/electron-ssr/"><span class="tag">electron-ssr</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/eslint/"><span class="tag">eslint</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/fcitx5/"><span class="tag">fcitx5</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/flutter/"><span class="tag">flutter</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/git-hooks/"><span class="tag">git hooks</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/gitea/"><span class="tag">gitea</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/gogs/"><span class="tag">gogs</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/http-server/"><span class="tag">http-server</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/istio/"><span class="tag">istio</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/k3s/"><span class="tag">k3s</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/k8s/"><span class="tag">k8s</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/kubernetes/"><span class="tag">kubernetes</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/mac/"><span class="tag">mac</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/macOS/"><span class="tag">macOS</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/network/"><span class="tag">network</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/openssh/"><span class="tag">openssh</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/openwrt/"><span class="tag">openwrt</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/optional-chaining/"><span class="tag">optional chaining</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/os/"><span class="tag">os</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/pppoe/"><span class="tag">pppoe</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rancher/"><span class="tag">rancher</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rancher-os/"><span class="tag">rancher os</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rclone/"><span class="tag">rclone</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/registry/"><span class="tag">registry</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sgLang/"><span class="tag">sgLang</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sharp/"><span class="tag">sharp</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sms-provider/"><span class="tag">sms-provider</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/summary/"><span class="tag">summary</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/svgo/"><span class="tag">svgo</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/traefik/"><span class="tag">traefik</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/vsftpd/"><span class="tag">vsftpd</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/wechat/"><span class="tag">wechat</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/windows/"><span class="tag">windows</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E4%BA%AC%E4%B8%9C/"><span class="tag">京东</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%89%8D%E7%AB%AF/"><span class="tag">前端</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%89%8D%E7%AB%AF%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/"><span class="tag">前端开发环境</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%B0%8F%E7%A8%8B%E5%BA%8F/"><span class="tag">小程序</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%B7%A5%E7%A8%8B%E5%8C%96/"><span class="tag">工程化</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%88%91%E5%BC%80%E5%8F%91%E7%9A%84/"><span class="tag">我开发的</span><span class="tag">16</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%8A%95%E6%9C%BA%E8%A7%A3%E7%A0%81/"><span class="tag">投机解码</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%8E%A8%E7%90%86%E9%83%A8%E7%BD%B2/"><span class="tag">推理部署</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8F%92%E4%BB%B6/"><span class="tag">浏览器插件</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E7%A1%AC%E4%BB%B6/"><span class="tag">硬件</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E8%92%B8%E9%A6%8F/"><span class="tag">蒸馏</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E9%85%8D%E7%BD%AE%E7%AE%A1%E7%90%86/"><span class="tag">配置管理</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E9%9D%92%E9%BE%99/"><span class="tag">青龙</span><span class="tag">1</span></a></div></div></div></div></div></div></div></div></section><footer class="footer"><div class="container"><div class="level"><div class="level-start"><a class="footer-logo is-block mb-2" href="/"><img src="/images/favicon.png" alt="云帆在途" height="28"></a><p class="is-size-7"><span>&copy; 2026 二锅头</span>  Powered by <a href="https://hexo.io/" target="_blank" rel="noopener">Hexo</a> &amp; <a href="https://github.com/ppoffice/hexo-theme-icarus" target="_blank" rel="noopener">Icarus</a></p></div><div class="level-end"><div class="field has-addons"><p class="control"><a class="button is-transparent is-large" target="_blank" rel="noopener" title="Download on GitHub" href="https://github.com/ppoffice/hexo-theme-icarus"><i class="fab fa-github"></i></a></p></div></div></div></div></footer><script src="https://cdnjs.loli.net/ajax/libs/jquery/3.3.1/jquery.min.js"></script><script src="https://cdnjs.loli.net/ajax/libs/moment.js/2.22.2/moment-with-locales.min.js"></script><script src="https://cdnjs.loli.net/ajax/libs/clipboard.js/2.0.4/clipboard.min.js" defer></script><script>moment.locale("zh-cn");</script><script>var IcarusThemeSettings = {
+            article: {
+                highlight: {
+                    clipboard: true,
+                    fold: 'unfolded'
+                }
+            }
+        };</script><script data-pjax src="/js/column.js"></script><script src="/js/animation.js"></script><a id="back-to-top" title="回到顶端" href="javascript:;"><i class="fas fa-chevron-up"></i></a><script data-pjax src="/js/back_to_top.js" defer></script><script src="https://cdnjs.loli.net/ajax/libs/lightgallery/1.10.0/js/lightgallery.min.js" defer></script><script src="https://cdnjs.loli.net/ajax/libs/justifiedGallery/3.8.1/js/jquery.justifiedGallery.min.js" defer></script><script>window.addEventListener("load", () => {
+            if (typeof $.fn.lightGallery === 'function') {
+                $('.article').lightGallery({ selector: '.gallery-item' });
+            }
+            if (typeof $.fn.justifiedGallery === 'function') {
+                if ($('.justified-gallery > p > .gallery-item').length) {
+                    $('.justified-gallery > p > .gallery-item').unwrap();
+                }
+                $('.justified-gallery').justifiedGallery();
+            }
+        });</script><div id="outdated"><h6>Your browser is out-of-date!</h6><p>Update your browser to view this website correctly.&amp;npsb;<a id="btnUpdateBrowser" href="http://outdatedbrowser.com/">Update my browser now </a></p><p class="last"><a href="#" id="btnCloseUpdateBrowser" title="Close">×</a></p></div><script src="https://cdnjs.loli.net/ajax/libs/outdated-browser/1.1.5/outdatedbrowser.min.js" defer></script><script>window.addEventListener("load", function () {
+            outdatedBrowser({
+                bgColor: '#f25648',
+                color: '#ffffff',
+                lowerThan: 'object-fit' // display on IE11 or below
+            });
+        });</script><script data-pjax src="/js/main.js" defer></script><div class="searchbox"><div class="searchbox-container"><div class="searchbox-header"><div class="searchbox-input-container"><input class="searchbox-input" type="text" placeholder="想要查找什么..."></div><a class="searchbox-close" href="javascript:;">×</a></div><div class="searchbox-body"></div></div></div><script data-pjax src="/js/insight.js" defer></script><script data-pjax>document.addEventListener('DOMContentLoaded', function () {
+            loadInsight({"contentUrl":"/content.json"}, {"hint":"想要查找什么...","untitled":"(无标题)","posts":"文章","pages":"页面","categories":"分类","tags":"标签"});
+        });</script></body></html>

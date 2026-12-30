@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>用 sgLang + DFlash2 在 4 张 RTX 3090 上跑通 Qwen3.8-27B FP8：部署记录与踩坑 - 云帆在途</title><link rel="manifest" href="/manifest.json"><meta name="application-name" content="云帆在途"><meta name="msapplication-TileImage" content="/images/favicon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="云帆在途"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="description" content="背景与目标 手头几台实验室服务器都是消费级显卡（RTX 3090 24G×4 / ×8），之前用 vLLM 部署 Qwen3.8-27B 时体验很一般：BF16 权重 52G，tp=8 摊到每张卡上解码速度也就几十 tok/s，长上下文 prefill 更是慢。目标是又快又准、上下文尽量大，并且不碰机器上已有的任何服务和数据（共享机器，上面有 gluster、AIGC 服务、一堆 docker 容"><meta property="og:type" content="blog"><meta property="og:title" content="用 sgLang + DFlash2 在 4 张 RTX 3090 上跑通 Qwen3.8-27B FP8：部署记录与踩坑"><meta property="og:url" content="https://blog.erguotou.me/sglang-dflash2-qwen38-fp8-deployment.html"><meta property="og:site_name" content="云帆在途"><meta property="og:description" content="背景与目标 手头几台实验室服务器都是消费级显卡（RTX 3090 24G×4 / ×8），之前用 vLLM 部署 Qwen3.8-27B 时体验很一般：BF16 权重 52G，tp=8 摊到每张卡上解码速度也就几十 tok/s，长上下文 prefill 更是慢。目标是又快又准、上下文尽量大，并且不碰机器上已有的任何服务和数据（共享机器，上面有 gluster、AIGC 服务、一堆 docker 容"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://blog.erguotou.me/img/og_image.png"><meta property="article:published_time" content="2026-09-21T12:00:00.000Z"><meta property="article:author" content="二锅头"><meta property="article:tag" content="LLM"><meta property="article:tag" content="sgLang"><meta property="article:tag" content="推理部署"><meta property="article:tag" content="投机解码"><meta property="article:tag" content="Qwen3.8"><meta property="twitter:card" content="summary"><meta property="twitter:image:src" content="https://blog.erguotou.me/img/og_image.png"><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","mainEntityOfPage":{"@type":"WebPage","@id":"https://blog.erguotou.me/sglang-dflash2-qwen38-fp8-deployment.html"},"headline":"用 sgLang + DFlash2 在 4 张 RTX 3090 上跑通 Qwen3.8-27B FP8：部署记录与踩坑","image":["https://blog.erguotou.me/img/og_image.png"],"datePublished":"2026-09-21T12:00:00.000Z","author":{"@type":"Person","name":"二锅头"},"publisher":{"@type":"Organization","name":"云帆在途","logo":{"@type":"ImageObject","url":"https://blog.erguotou.me/images/favicon.png"}},"description":"背景与目标 手头几台实验室服务器都是消费级显卡（RTX 3090 24G×4 &#x2F; ×8），之前用 vLLM 部署 Qwen3.8-27B 时体验很一般：BF16 权重 52G，tp&#x3D;8 摊到每张卡上解码速度也就几十 tok&#x2F;s，长上下文 prefill 更是慢。目标是又快又准、上下文尽量大，并且不碰机器上已有的任何服务和数据（共享机器，上面有 gluster、AIGC 服务、一堆 docker 容"}</script><link rel="canonical" href="https://blog.erguotou.me/sglang-dflash2-qwen38-fp8-deployment.html"><link rel="alternate" href="/atom.xml" title="云帆在途" type="application/atom+xml"><link rel="icon" href="/images/favicon.png"><link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/5.9.0/css/all.min.css"><link data-pjax rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/highlight.js/11.7.0/styles/atom-one-light.min.css"><link rel="stylesheet" href="https://fonts.loli.net/css2?family=Ubuntu:wght@400;600&amp;family=Source+Code+Pro"><link data-pjax rel="stylesheet" href="/css/default.css"><style>body>.footer,body>.navbar,body>.section{opacity:0}</style><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/lightgallery/1.10.0/css/lightgallery.min.css"><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/justifiedGallery/3.8.1/css/justifiedGallery.min.css"><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/outdated-browser/1.1.5/outdatedbrowser.min.css"><style>.pace{-webkit-pointer-events:none;pointer-events:none;-webkit-user-select:none;-moz-user-select:none;user-select:none}.pace-inactive{display:none}.pace .pace-progress{background:#3273dc;position:fixed;z-index:2000;top:0;right:100%;width:100%;height:2px}</style><script src="https://cdnjs.loli.net/ajax/libs/pace/1.2.4/pace.min.js"></script><!-- hexo injector head_end start --><script>
+  (function () {
+      function switchTab() {
+          if (!location.hash) {
+            return;
+          }
+
+          const id = '#' + CSS.escape(location.hash.substring(1));
+          const $tabMenu = document.querySelector(`.tabs a[href="${id}"]`);
+          if (!$tabMenu) {
+            return;
+          }
+
+          const $tabMenuContainer = $tabMenu.parentElement.parentElement;
+          Array.from($tabMenuContainer.children).forEach($menu => $menu.classList.remove('is-active'));
+          Array.from($tabMenuContainer.querySelectorAll('a'))
+              .map($menu => document.getElementById($menu.getAttribute("href").substring(1)))
+              .forEach($content => $content.classList.add('is-hidden'));
+
+          if ($tabMenu) {
+              $tabMenu.parentElement.classList.add('is-active');
+          }
+          const $activeTab = document.querySelector(id);
+          if ($activeTab) {
+              $activeTab.classList.remove('is-hidden');
+          }
+      }
+      switchTab();
+      window.addEventListener('hashchange', switchTab, false);
+  })();
+  </script><!-- hexo injector head_end end --><meta name="generator" content="Hexo 7.3.0"></head><body class="is-2-column"><nav class="navbar navbar-main"><div class="container navbar-container"><div class="navbar-brand justify-content-center"><a class="navbar-item navbar-logo" href="/"><img src="/images/favicon.png" alt="云帆在途" height="28"></a></div><div class="navbar-menu"><div class="navbar-start"><a class="navbar-item" href="/">主页</a><a class="navbar-item" href="/archives">文章</a><a class="navbar-item" href="/tags">标签</a></div><div class="navbar-end"><a class="navbar-item search" title="搜索" href="javascript:;"><i class="fas fa-search"></i></a></div></div></div></nav><section class="section"><div class="container"><div class="columns"><div class="column order-2 column-main is-8-tablet is-8-desktop is-8-widescreen"><div class="card"><article class="card-content article" role="article"><div class="article-meta is-size-7 is-uppercase level is-mobile"><div class="level-left"><span class="level-item"><time dateTime="2026-09-21T12:00:00.000Z" title="9/21/2026, 8:00:00 PM">2026-09-21</time>发表</span><span class="level-item">22 分钟读完 (大约3251个字)</span></div></div><h1 class="title is-3 is-size-4-mobile">用 sgLang + DFlash2 在 4 张 RTX 3090 上跑通 Qwen3.8-27B FP8：部署记录与踩坑</h1><div class="content"><h2 id="背景与目标">背景与目标</h2>
+<p>手头几台实验室服务器都是消费级显卡（RTX 3090 24G×4 / ×8），之前用 vLLM 部署 Qwen3.8-27B 时体验很一般：BF16 权重 52G，tp=8 摊到每张卡上解码速度也就几十 tok/s，长上下文 prefill 更是慢。目标是<strong>又快又准、上下文尽量大</strong>，并且<strong>不碰机器上已有的任何服务和数据</strong>（共享机器，上面有 gluster、AIGC 服务、一堆 docker 容器）。</p>
+<p>这篇文章记录从 0 到上线的完整过程，包括驱动升级、镜像选择、参数调优、DFlash2 投机解码接入，以及后续的 sgLang-router 缓存感知负载均衡。所有内网 IP、主机名等敏感信息均已隐去，用 node1 / node2 代称。</p>
+<span id="more"></span>
+<h2 id="最终结论一览">最终结论一览</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模型</td>
+<td><code>Qwen/Qwen3.8-27B-FP8</code>（官方 FP8 blockwise 量化，权重减半）</td>
+</tr>
+<tr>
+<td>运行时</td>
+<td>sgLang <strong>v0.5.19-cu129</strong>（稳定版，DFlash2 已内置）</td>
+</tr>
+<tr>
+<td>投机解码</td>
+<td>DFlash2（块扩散草稿，无损，验收长度优于内置 MTP）</td>
+</tr>
+<tr>
+<td>并行</td>
+<td>tp=4（4 张卡），权重 ~8G/卡，其余全给 KV</td>
+</tr>
+<tr>
+<td>上下文</td>
+<td>131072（128K），48 并发</td>
+</tr>
+<tr>
+<td>单流速度</td>
+<td>~170 tok/s（数学推理题实测）</td>
+</tr>
+<tr>
+<td>TTFT</td>
+<td>思考关 0.08s；20K prefill ~7.5s</td>
+</tr>
+<tr>
+<td>INT8 对比</td>
+<td>社区 GPTQ-INT8 <strong>不可用</strong>（Marlin 内核不支持混合 GDN 的窄投影层，直接崩溃）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="硬件与约束">硬件与约束</h2>
+<ul>
+<li>4× RTX 3090 24G，无 NVLink，纯 PCIe 互联</li>
+<li>3090 是 Ampere（SM 86），<strong>没有 FP8 硬件单元</strong>，但 sgLang 对 FP8 blockwise 量化自动走 Marlin 内核（SM 80-88 支持），所以 FP8 权重能跑，且解码速度≈BF16（权重带宽受限场景），显存省一半</li>
+<li>驱动 545.23.06 → <strong>升级 580.126.09</strong>（这是硬前提，详见踩坑 #1）</li>
+</ul>
+<h2 id="踩坑记录（按时间顺序）">踩坑记录（按时间顺序）</h2>
+<h3 id="1-CUDA-13-镜像墙：sgLang-v0-5-20-默认-tag-全是-CUDA-13">1. CUDA 13 镜像墙：sgLang v0.5.20+ 默认 tag 全是 CUDA 13</h3>
+<p>一开始直接 <code>docker pull lmsysorg/sglang:latest</code>，结果容器起不来：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">nvidia-container-cli: requirement error: unsatisfied condition: cuda&gt;=13.0</span><br></pre></td></tr></table></figure>
+<p>545 驱动最高支持 CUDA 12.3。试了 <code>NVIDIA_DISABLE_REQUIRE=1</code> 跳过容器启动检查，结果运行时 <code>cudaGetDeviceCount()</code> 直接报 <strong>Error 803</strong>（驱动/运行时组合不受支持）。<strong>没有绕过方案，只能升级驱动</strong>。</p>
+<h3 id="2-apt-装-580-驱动元包依赖损坏">2. apt 装 580 驱动元包依赖损坏</h3>
+<p><code>apt-get install nvidia-driver-580</code> 报 broken packages。解法：无头服务器不需要 GL/X11 那堆依赖，<strong>跳过元包，直接装计算栈</strong>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">sudo</span> apt-get install -y nvidia-dkms-580 nvidia-kernel-source-580 \</span><br><span class="line">    libnvidia-compute-580 nvidia-utils-580</span><br></pre></td></tr></table></figure>
+<p>中途报 <code>/usr/bin/nvidia-powerd</code> 文件冲突（nvidia-compute-utils-545 残留占用）：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">sudo</span> dpkg --remove --force-depends nvidia-compute-utils-545</span><br><span class="line"><span class="built_in">sudo</span> dpkg --configure -a &amp;&amp; <span class="built_in">sudo</span> apt-get -f install -y</span><br></pre></td></tr></table></figure>
+<h3 id="3-驱动热切换被占用进程挡住">3. 驱动热切换被占用进程挡住</h3>
+<p>装完 580 用户态但旧 545 模块还在内核里，NVML 报版本不匹配。卸载模块需要 GPU 空闲，而机器上有个 supervisord 托管的 AIGC 服务开着 <code>/dev/nvidia*</code>。<strong>先停占卡进程 → rmmod → modprobe → 验证 → 拉回</strong>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">sudo</span> supervisorctl stop aigc-creator</span><br><span class="line"><span class="built_in">sudo</span> rmmod nvidia_uvm nvidia_drm nvidia_modeset nvidia</span><br><span class="line"><span class="built_in">sudo</span> modprobe nvidia nvidia_uvm</span><br><span class="line">nvidia-smi   <span class="comment"># 确认 580.126.09</span></span><br><span class="line"><span class="built_in">sudo</span> supervisorctl start aigc-creator</span><br></pre></td></tr></table></figure>
+<h3 id="4-mem-fraction-static-0-85-会-OOM">4. mem-fraction-static 0.85 会 OOM</h3>
+<p>权重加载和预热都正常，但一旦有真实请求（尤其长上下文）进来，TP0 只剩 0.13G 激活内存，直接 <code>torch.OutOfMemoryError</code> 整组 SIGQUIT。降到 <strong>0.80</strong> 后每卡留 ~4.7G 余量，实测稳定。<strong>0.85 是 sglang 文档默认值，但对 24G 卡+投机解码太激进</strong>。</p>
+<h3 id="5-INT8-社区版不可用">5. INT8 社区版不可用</h3>
+<p>用户要求对比 INT8。官方没有 INT8；下载了社区 <code>Chungulus/Qwen3.8-27B-GPTQ-INT8</code>，结果加载时崩溃循环（容器重启 18 次）：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">RuntimeError: size_n = 24 is not divisible by tile_n_size = 64</span><br></pre></td></tr></table></figure>
+<p>根因：Qwen3.8 是混合 GDN 架构（Gated DeltaNet + Attention 交替），GDN 的窄投影层 <code>in_proj_ba</code> size_n=24，而 Marlin repack 内核要求 n % 64 == 0。<strong>这套硬件+架构上 FP8 是唯一正解</strong>，INT8 权重已删除。</p>
+<h3 id="6-工具调用必须显式配-parser">6. 工具调用必须显式配 parser</h3>
+<p>服务端自动检测日志里提示了 <code>tool_call_parser=qwen3_coder</code>，但<strong>默认仍是 None</strong>。不配的话模型输出的 <code>&lt;tool_call&gt;</code> 标签原样吐在 content 里，<code>tool_calls</code> 恒为 null。启动参数加上：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">--reasoning-parser qwen3 --tool-call-parser qwen3_coder</span><br></pre></td></tr></table></figure>
+<h2 id="部署步骤（可复现）">部署步骤（可复现）</h2>
+<h3 id="模型权重下载">模型权重下载</h3>
+<p>ModelScope 比 hf-mirror 快 3 倍以上（43 vs 13 MB/s），国内首选。多文件并行 curl（-P6）+ 断点续传，逐文件比对 API 返回的 Size 校验完整性：</p>
+<ul>
+<li><code>Qwen/Qwen3.8-27B-FP8</code> → 30.9 GB（81 文件，含 mtp.safetensors）</li>
+<li><code>incoai/Qwen3.8-27B-DFlash2</code> → 3.8 GB</li>
+</ul>
+<h3 id="镜像">镜像</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">docker pull docker.m.daocloud.io/lmsysorg/sglang:v0.5.19-cu129</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p>⚠️ 不要追 latest / v0.5.20+：从 v0.5.20 起默认 tag 基底全是 CUDA 13。cu129 是 CUDA 12.9，对 580 驱动完全够。</p>
+</blockquote>
+<h3 id="启动脚本">启动脚本</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line">docker run -d --name qwen38-fp8-sglang \</span><br><span class="line">  --gpus all --cap-add SYS_NICE --restart unless-stopped --ipc host --shm-size 32g \</span><br><span class="line">  -p 30000:30000 \</span><br><span class="line">  -v /data/models:/models:ro \</span><br><span class="line">  --entrypoint python3 \</span><br><span class="line">  docker.m.daocloud.io/lmsysorg/sglang:v0.5.19-cu129 \</span><br><span class="line">  -m sglang.launch_server \</span><br><span class="line">    --model-path /models/Qwen3.8-27B-FP8 \</span><br><span class="line">    --speculative-algorithm DFLASH \</span><br><span class="line">    --speculative-draft-model-path /models/Qwen3.8-27B-DFlash2 \</span><br><span class="line">    --speculative-num-draft-tokens 8 \</span><br><span class="line">    --tp-size 4 \</span><br><span class="line">    --context-length 131072 \</span><br><span class="line">    --mem-fraction-static 0.80 \</span><br><span class="line">    --chunked-prefill-size 2048 \</span><br><span class="line">    --mamba-full-memory-ratio 0.75 \</span><br><span class="line">    --reasoning-parser qwen3 \</span><br><span class="line">    --tool-call-parser qwen3_coder \</span><br><span class="line">    --served-model-name qwen3.8-27b \</span><br><span class="line">    --host 0.0.0.0 --port 30000</span><br></pre></td></tr></table></figure>
+<p><strong>参数要点</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>值</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--mem-fraction-static</code></td>
+<td><strong>0.80</strong></td>
+<td>0.85 实测 OOM 崩溃</td>
+</tr>
+<tr>
+<td><code>--speculative-num-draft-tokens</code></td>
+<td>8</td>
+<td>与 DFlash2 block_size=8 对齐</td>
+</tr>
+<tr>
+<td><code>--mamba-full-memory-ratio</code></td>
+<td>0.75</td>
+<td>混合 GDN 状态池占比，默认 0.9 会挤占 KV</td>
+</tr>
+<tr>
+<td><code>--chunked-prefill-size</code></td>
+<td>2048</td>
+<td>与 prefill CUDA graph 上限匹配</td>
+</tr>
+<tr>
+<td><code>--reasoning-parser qwen3</code></td>
+<td>必需</td>
+<td>否则思考过程混在 content 里</td>
+</tr>
+<tr>
+<td><code>--tool-call-parser qwen3_coder</code></td>
+<td>FC 必需</td>
+<td>不配则 tool_call 原样输出</td>
+</tr>
+</tbody>
+</table>
+<h3 id="实测性能">实测性能</h3>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单流生成（2048 tok）</td>
+<td>171 tok/s</td>
+</tr>
+<tr>
+<td>4 路并发 ×400 tok</td>
+<td>总耗时 2.4s，每路 36-43 tok/s</td>
+</tr>
+<tr>
+<td>47.5K 长上下文大海捞针</td>
+<td>37s prefill，答案准确</td>
+</tr>
+<tr>
+<td>视觉理解</td>
+<td>4.9s / 357 tok，位置颜色形状描述准确</td>
+</tr>
+<tr>
+<td>TTFT（思考关）</td>
+<td>0.08s</td>
+</tr>
+<tr>
+<td>DFlash2 验收长度</td>
+<td>2.0-2.6（中文短答场景）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="为什么-FP8-而不是-BF16（推演）">为什么 FP8 而不是 BF16（推演）</h3>
+<p>BF16 权重 56G ÷ 4 卡 = 13.5G/卡，加上 KV+Mamba+激活 ≈ 24-25G，<strong>放不下 24G</strong>。即使硬塞（降 mem-fraction 砍上下文），权重读取时间翻倍，单流会从 170 掉到 ~85-105 tok/s，而 FP8 block-128 细粒度量化质量&quot;nearly identical&quot;——纯亏。要 BF16 拉开差距得换 4090（原生 FP8 + 1TB/s 带宽）或 Hopper。</p>
+<h2 id="第二台机器-双实例">第二台机器 &amp; 双实例</h2>
+<p>另一台 8×3090 机器（node2）上原本是 vLLM BF16 tp=8，占满 8 卡但速度也只有几十 tok/s。替换成同款方案后，<strong>单实例只用 4 卡就到 173 tok/s</strong>，剩 4 张卡起了第二个实例（端口 30001），两实例共享同一份只读权重（磁盘零额外占用）、各自独立 KV 池（各 48 并发）、互不影响。8 卡全用上，总容量 96 并发。</p>
+<p>旧服务是 systemd 服务（unit 文件保留未删），回滚一条命令即可。</p>
+<h2 id="后续：sgLang-router-缓存感知负载均衡">后续：sgLang-router 缓存感知负载均衡</h2>
+<h3 id="问题">问题</h3>
+<p>双实例朴素轮询有个致命问题：<strong>prefix cache 各自独立</strong>，同一会话的请求随机落到不同实例上，前几轮辛苦 prefill 的长上下文缓存完全白费。20K 提示未命中 prefill ~7.5s，命中只要 ~0.2s，差 30 倍。</p>
+<h3 id="方案：sgl-router-cache-aware">方案：sgl-router cache_aware</h3>
+<p>sgl-router 是个独立路由进程，自己不跑模型，只做&quot;记账 + 分发&quot;：</p>
+<ol>
+<li>解析请求的前缀（messages 的文本/token）</li>
+<li>查它维护的&quot;前缀树账本&quot;：每台实例各自持有哪些前缀</li>
+<li>找到持有最长匹配前缀的实例 → 转发（KV 已在卡上，prefill 几乎免费）</li>
+<li>没有足够长的匹配 → 按负载挑一台；负载接近时保持亲和，一台明显更闲（请求数差 &gt; 阈值）时发给闲的</li>
+<li>转发时把这次请求记进该实例的账本</li>
+</ol>
+<p>关键点：<strong>账本是近似的</strong>——它只知道&quot;router 发出去过什么&quot;，不知道 sgLang 内部 KV 池满了之后的 LRU 驱逐。偶尔&quot;账本说有、实际被逐了&quot;，那一次重新 prefill，下一轮账本自然修正，不影响正确性只影响那一次延迟。</p>
+<h3 id="部署">部署</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">docker run -d --name sgl-router --network host --restart unless-stopped \</span><br><span class="line">  docker.m.daocloud.io/lmsysorg/sglang-router:v0.2.4 \</span><br><span class="line">  --worker-urls http://127.0.0.1:30000 http://127.0.0.1:30001 http://&lt;node1-ip&gt;:30000 \</span><br><span class="line">  --host 0.0.0.0 --port 30002 \</span><br><span class="line">  --policy cache_aware \</span><br><span class="line">  --balance-abs-threshold 1 --balance-rel-threshold 1.1 \</span><br><span class="line">  --eviction-interval-secs 5 --request-timeout-secs 1800</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p>注意 <code>--network host</code>：必须让 router 容器内能访问到宿主机的 worker 端口。另外 <code>latest</code> tag 不存在，Hub 上只有版本号 tag（截至写作时 v0.2.4 就是最新版，没有可升级的依赖）。</p>
+</blockquote>
+<h3 id="踩坑：cache-aware-默认参数会把流量粘死在一台实例上">踩坑：cache_aware 默认参数会把流量粘死在一台实例上</h3>
+<p>上线跑了一周后线上反馈&quot;连接失败、不吐 token&quot;。排查发现：cache_aware 的负载再均衡由 <code>--balance-abs-threshold</code>（默认 16）控制——<strong>两实例请求数差小于阈值时保持前缀亲和不分流</strong>。结果 6 个长请求全部堆在一台实例上（token usage 71%、排队 2 个），另一台完全空闲；router 的健康检查打到打满的实例上偶发 503，新请求 prefill 排长队，表现就是&quot;卡住不吐字&quot;。</p>
+<p>中间还试过换成 <code>power_of_two</code> 策略：流量确实均衡了，但<strong>彻底丢失会话亲和</strong>——每个请求都按负载挑实例，多轮会话的前缀缓存白白浪费，单流速度肉眼可见变慢。所以 cache_aware 仍然是对的方向，问题只出在阈值太宽。</p>
+<p>最终调参（上面的部署命令里已带）：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>值</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--balance-abs-threshold</code></td>
+<td>1（默认 16）</td>
+<td>请求数差一超过 1 就允许分流，不再粘死</td>
+</tr>
+<tr>
+<td><code>--balance-rel-threshold</code></td>
+<td>1.1（最低只能到 1.0）</td>
+<td>相对负载差 10% 即触发再均衡</td>
+</tr>
+<tr>
+<td><code>--eviction-interval-secs</code></td>
+<td>5</td>
+<td>前缀树账本更快收敛，减少&quot;账上说有、实际被逐&quot;</td>
+</tr>
+<tr>
+<td><code>--request-timeout-secs</code></td>
+<td>1800</td>
+<td>长上下文请求不被默认超时掐断</td>
+</tr>
+</tbody>
+</table>
+<p>重建 router 后实测：3 实例全部收到请求（从各自容器日志归因确认），单实例打满、其余闲置的现象消失。单流速度精确复测（<code>usage.completion_tokens</code> 口径）：TTFT 0.06s、纯生成 ~80 tok/s（1-2 路背景并发时），引擎日志 210+ tok/s，与部署初期 ~171 tok/s 相当，性能无退化。另注意：流式压测如果按 SSE chunk 数/秒统计会低估约一半——投机解码下 1 个 chunk 平均携带 ~1.94 个 token，统计请用最终 <code>usage</code> 的 token 数。</p>
+<blockquote>
+<p>顺带一个测试脚本的坑：开了 <code>--reasoning-parser qwen3</code> 后，流式响应的思考内容在 <code>delta.reasoning_content</code> 里而不是 <code>delta.content</code>，压测脚本统计吐 token 时两个都要算，否则会误判&quot;no content&quot;。</p>
+</blockquote>
+<h3 id="实测验证">实测验证</h3>
+<p>设计了一个可归因的测试：6 个不同长度（118-123 行）的唯一长前缀，各发 2 次。每个前缀的 token 数唯一，可以直接从两台实例的 prefill 日志归因：</p>
+<table>
+<thead>
+<tr>
+<th>请求</th>
+<th>路由结果</th>
+<th>prefill 表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1：长前缀 P1 首次</td>
+<td>实例2</td>
+<td>prefill 836 tok（正常计算）</td>
+</tr>
+<tr>
+<td>R2：同前缀 P1 重复</td>
+<td><strong>粘住实例2</strong></td>
+<td><code>#cached-token: 2880, #new-token: 4</code>——几乎零重复 prefill</td>
+</tr>
+<tr>
+<td>R3：不同前缀 P2</td>
+<td>按负载分到实例1</td>
+<td>正常 prefill</td>
+</tr>
+</tbody>
+</table>
+<p>也就是说多轮会话、共享 system prompt、RAG 固定文档这类场景，第二次起 prefill 基本免费。</p>
+<h3 id="三机池">三机池</h3>
+<p>把第一台 4 卡机器（node1）的实例也挂进 router 池（统一入口 30002）。跨机机制和本机完全一致——router 的 worker 列表就是普通 URL，跨机器只是把 <code>127.0.0.1</code> 换成对方 IP。实测 18 路并发唯一前缀时三台全部分到活（117 接了多个全量 prefill），重复请求各自粘回原实例命中缓存。</p>
+<p>两个注意点：</p>
+<ol>
+<li><strong>router 是单点</strong>：跑在 node2 上，node2 宕则统一入口断（直连 worker 端口仍可用）。要高可用就在另一台机器再起一个同配置 router 做备份入口。</li>
+<li><strong>模型一致性是前提</strong>：池里所有 worker 必须跑同一个模型同一套 tokenizer；混入其它模型要另建 router 池。</li>
+</ol>
+<h2 id="总结">总结</h2>
+<ul>
+<li><strong>FP8 权重 + Marlin 内核 + DFlash2 投机解码</strong>是 RTX 3090 上 Qwen3.8-27B 的最优解：4 卡单流 170 tok/s，比 vLLM BF16 tp=8 快 3-4 倍</li>
+<li>上下文 128K 够用且稳（权重减半后每卡剩 ~13G 给 KV+Mamba），<code>mem-fraction 0.80</code> 是 24G 卡的安全线</li>
+<li>驱动 545→580 是硬前提，热切换可行但要先停占卡进程</li>
+<li><strong>cache_aware router</strong> 解决了多实例 prefix cache 碎片化问题，实测命中效果符合预期，跨机组池也是加一行 worker URL 的事</li>
+</ul>
+<p>相关代码和脚本已整理在各服务器的 <code>/data*/models/</code> 下（<a target="_blank" rel="noopener" href="http://README-ops.md">README-ops.md</a> 里有完整运维手册）。</p>
+</div><div class="article-licensing box"><div class="licensing-title"><p>用 sgLang + DFlash2 在 4 张 RTX 3090 上跑通 Qwen3.8-27B FP8：部署记录与踩坑</p><p><a href="https://blog.erguotou.me/sglang-dflash2-qwen38-fp8-deployment.html">https://blog.erguotou.me/sglang-dflash2-qwen38-fp8-deployment.html</a></p></div><div class="licensing-meta level is-mobile"><div class="level-left"><div class="level-item is-narrow"><div><h6>作者</h6><p>二锅头</p></div></div><div class="level-item is-narrow"><div><h6>发布于</h6><p>2026-09-21</p></div></div><div class="level-item is-narrow"><div><h6>许可协议</h6><p><a class="icons" rel="noopener" target="_blank" title="Creative Commons" href="https://creativecommons.org/"><i class="icon fab fa-creative-commons"></i></a><a class="" rel="noopener" target="_blank" title="CC BY-NC-SA 4.0" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p></div></div></div></div></div><div class="article-tags is-size-7 mb-4"><span class="mr-2">#</span><a class="link-muted mr-2" rel="tag" href="/tags/LLM/">LLM</a><a class="link-muted mr-2" rel="tag" href="/tags/sgLang/">sgLang</a><a class="link-muted mr-2" rel="tag" href="/tags/%E6%8E%A8%E7%90%86%E9%83%A8%E7%BD%B2/">推理部署</a><a class="link-muted mr-2" rel="tag" href="/tags/%E6%8A%95%E6%9C%BA%E8%A7%A3%E7%A0%81/">投机解码</a><a class="link-muted mr-2" rel="tag" href="/tags/Qwen3-8/">Qwen3.8</a></div><link rel="stylesheet" href="https://cdnjs.loli.net/ajax/libs/social-share.js/1.0.16/css/share.min.css"><div class="social-share"></div><script src="https://cdnjs.loli.net/ajax/libs/social-share.js/1.0.16/js/social-share.min.js"></script></article></div><nav class="post-navigation mt-4 level is-mobile"><div class="level-start"><a class="article-nav-prev level level-item link-muted" href="/my-project-ez-app.html"><i class="level-item fas fa-chevron-left"></i><span class="level-item">个人项目[ez-app]：拾光工具集，让 Android 和 macOS 的剪切板同步起来</span></a></div><div class="level-end"><a class="article-nav-next level level-item link-muted" href="/my-jev-full-journey.html"><span class="level-item">个人项目[my-jev]：复刻 JEV 的毫秒级文本判断服务，从立项到 API 上线的全过程</span><i class="level-item fas fa-chevron-right"></i></a></div></nav><div class="card" id="comments"><div class="card-content"><h3 class="title is-5">评论</h3><p style="margin-bottom:0;color:#666">原 Gitment 评论服务已停止维护，欢迎前往 <a href="https://github.com/erguotou520/HexoBlog/issues" target="_blank" rel="noopener">GitHub Issues</a> 继续讨论本文。</p></div></div></div><div class="column column-left is-4-tablet is-4-desktop is-4-widescreen  order-1 is-sticky"><div class="card widget" data-type="profile"><div class="card-content"><nav class="level"><div class="level-item has-text-centered flex-shrink-1"><div><figure class="image is-128x128 mx-auto mb-2"><img class="avatar is-rounded" src="/images/avatar.png" alt="二锅头"></figure><p class="title is-size-4 is-block" style="line-height:inherit;">二锅头</p><p class="is-size-6 is-block">不正经的前端</p><p class="is-size-6 is-flex justify-content-center"><i class="fas fa-map-marker-alt mr-1"></i><span>China</span></p></div></div></nav><nav class="level is-mobile"><div class="level-item has-text-centered is-marginless"><div><p class="heading">文章</p><a href="/archives/"><p class="title">63</p></a></div></div><div class="level-item has-text-centered is-marginless"><div><p class="heading">分类</p><a href="/categories/"><p class="title">0</p></a></div></div><div class="level-item has-text-centered is-marginless"><div><p class="heading">标签</p><a href="/tags/"><p class="title">96</p></a></div></div></nav><div class="level"><a class="level-item button is-primary is-rounded" href="http://github.com/erguotou520" target="_blank" rel="me noopener">关注我</a></div><div class="level is-mobile is-multiline"><a class="level-item button is-transparent is-marginless" target="_blank" rel="me noopener" title="Github" href="http://github.com/erguotou520"><i class="fab fa-github"></i></a><a class="level-item button is-transparent is-marginless" target="_blank" rel="me noopener" title="RSS" href="/atom.xml"><i class="fas fa-rss"></i></a></div></div></div><div class="card widget" data-type="tags"><div class="card-content"><div class="menu"><h3 class="menu-label">标签</h3><div class="field is-grouped is-grouped-multiline"><div class="control"><a class="tags has-addons" href="/tags/3D%E6%89%93%E5%8D%B0/"><span class="tag">3D打印</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Android/"><span class="tag">Android</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Api/"><span class="tag">Api</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Arduino/"><span class="tag">Arduino</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Atom/"><span class="tag">Atom</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Atom-plugin/"><span class="tag">Atom-plugin</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Bun/"><span class="tag">Bun</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/CI/"><span class="tag">CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/CI-CD/"><span class="tag">CI/CD</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Chromium/"><span class="tag">Chromium</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Cloudflare/"><span class="tag">Cloudflare</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Comunion/"><span class="tag">Comunion</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/cookie/"><span class="tag">Cookie</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Debug/"><span class="tag">Debug</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/DeepSeek/"><span class="tag">DeepSeek</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/drone/"><span class="tag">Drone</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/electron/"><span class="tag">Electron</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/ElysiaJS/"><span class="tag">ElysiaJS</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Firebase/"><span class="tag">Firebase</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Fonts/"><span class="tag">Fonts</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Frontend/"><span class="tag">Frontend</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Ghost/"><span class="tag">Ghost</span><span class="tag">10</span></a></div><div class="control"><a class="tags has-addons" href="/tags/git/"><span class="tag">Git</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Github/"><span class="tag">Github</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Github-Actions/"><span class="tag">Github Actions</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Gitlab-CI/"><span class="tag">Gitlab CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Hexo/"><span class="tag">Hexo</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/LLM/"><span class="tag">LLM</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/LoRA/"><span class="tag">LoRA</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Nginx/"><span class="tag">Nginx</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/NodeJs/"><span class="tag">NodeJs</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/OpenAPI/"><span class="tag">OpenAPI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Pingora/"><span class="tag">Pingora</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Qwen3-8/"><span class="tag">Qwen3.8</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Raspberry/"><span class="tag">Raspberry</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Rust/"><span class="tag">Rust</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/SDK/"><span class="tag">SDK</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/SSH/"><span class="tag">SSH</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/STM32/"><span class="tag">STM32</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Swiftype/"><span class="tag">Swiftype</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Travis-CI/"><span class="tag">Travis CI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/TravisCI/"><span class="tag">TravisCI</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/Vps/"><span class="tag">Vps</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/adguard-home/"><span class="tag">adguard home</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/backup/"><span class="tag">backup</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/bitwarden/"><span class="tag">bitwarden</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/centos/"><span class="tag">centos</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/devops/"><span class="tag">devops</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/doc/"><span class="tag">doc</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/dokku/"><span class="tag">dokku</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/electron-ssr/"><span class="tag">electron-ssr</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/eslint/"><span class="tag">eslint</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/fcitx5/"><span class="tag">fcitx5</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/flutter/"><span class="tag">flutter</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/git-hooks/"><span class="tag">git hooks</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/gitea/"><span class="tag">gitea</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/gogs/"><span class="tag">gogs</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/http-server/"><span class="tag">http-server</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/istio/"><span class="tag">istio</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/k3s/"><span class="tag">k3s</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/k8s/"><span class="tag">k8s</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/kubernetes/"><span class="tag">kubernetes</span><span class="tag">3</span></a></div><div class="control"><a class="tags has-addons" href="/tags/mac/"><span class="tag">mac</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/macOS/"><span class="tag">macOS</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/network/"><span class="tag">network</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/openssh/"><span class="tag">openssh</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/openwrt/"><span class="tag">openwrt</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/optional-chaining/"><span class="tag">optional chaining</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/os/"><span class="tag">os</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/pppoe/"><span class="tag">pppoe</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rancher/"><span class="tag">rancher</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rancher-os/"><span class="tag">rancher os</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/rclone/"><span class="tag">rclone</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/registry/"><span class="tag">registry</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sgLang/"><span class="tag">sgLang</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sharp/"><span class="tag">sharp</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/sms-provider/"><span class="tag">sms-provider</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/summary/"><span class="tag">summary</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/svgo/"><span class="tag">svgo</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/traefik/"><span class="tag">traefik</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/vsftpd/"><span class="tag">vsftpd</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/wechat/"><span class="tag">wechat</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/windows/"><span class="tag">windows</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E4%BA%AC%E4%B8%9C/"><span class="tag">京东</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%89%8D%E7%AB%AF/"><span class="tag">前端</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%89%8D%E7%AB%AF%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/"><span class="tag">前端开发环境</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%B0%8F%E7%A8%8B%E5%BA%8F/"><span class="tag">小程序</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E5%B7%A5%E7%A8%8B%E5%8C%96/"><span class="tag">工程化</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%88%91%E5%BC%80%E5%8F%91%E7%9A%84/"><span class="tag">我开发的</span><span class="tag">16</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%8A%95%E6%9C%BA%E8%A7%A3%E7%A0%81/"><span class="tag">投机解码</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%8E%A8%E7%90%86%E9%83%A8%E7%BD%B2/"><span class="tag">推理部署</span><span class="tag">4</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8F%92%E4%BB%B6/"><span class="tag">浏览器插件</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E7%A1%AC%E4%BB%B6/"><span class="tag">硬件</span><span class="tag">2</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E8%92%B8%E9%A6%8F/"><span class="tag">蒸馏</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E9%85%8D%E7%BD%AE%E7%AE%A1%E7%90%86/"><span class="tag">配置管理</span><span class="tag">1</span></a></div><div class="control"><a class="tags has-addons" href="/tags/%E9%9D%92%E9%BE%99/"><span class="tag">青龙</span><span class="tag">1</span></a></div></div></div></div></div></div></div></div></section><footer class="footer"><div class="container"><div class="level"><div class="level-start"><a class="footer-logo is-block mb-2" href="/"><img src="/images/favicon.png" alt="云帆在途" height="28"></a><p class="is-size-7"><span>&copy; 2026 二锅头</span>  Powered by <a href="https://hexo.io/" target="_blank" rel="noopener">Hexo</a> &amp; <a href="https://github.com/ppoffice/hexo-theme-icarus" target="_blank" rel="noopener">Icarus</a></p></div><div class="level-end"><div class="field has-addons"><p class="control"><a class="button is-transparent is-large" target="_blank" rel="noopener" title="Download on GitHub" href="https://github.com/ppoffice/hexo-theme-icarus"><i class="fab fa-github"></i></a></p></div></div></div></div></footer><script src="https://cdnjs.loli.net/ajax/libs/jquery/3.3.1/jquery.min.js"></script><script src="https://cdnjs.loli.net/ajax/libs/moment.js/2.22.2/moment-with-locales.min.js"></script><script src="https://cdnjs.loli.net/ajax/libs/clipboard.js/2.0.4/clipboard.min.js" defer></script><script>moment.locale("zh-cn");</script><script>var IcarusThemeSettings = {
+            article: {
+                highlight: {
+                    clipboard: true,
+                    fold: 'unfolded'
+                }
+            }
+        };</script><script data-pjax src="/js/column.js"></script><script src="/js/animation.js"></script><a id="back-to-top" title="回到顶端" href="javascript:;"><i class="fas fa-chevron-up"></i></a><script data-pjax src="/js/back_to_top.js" defer></script><script src="https://cdnjs.loli.net/ajax/libs/lightgallery/1.10.0/js/lightgallery.min.js" defer></script><script src="https://cdnjs.loli.net/ajax/libs/justifiedGallery/3.8.1/js/jquery.justifiedGallery.min.js" defer></script><script>window.addEventListener("load", () => {
+            if (typeof $.fn.lightGallery === 'function') {
+                $('.article').lightGallery({ selector: '.gallery-item' });
+            }
+            if (typeof $.fn.justifiedGallery === 'function') {
+                if ($('.justified-gallery > p > .gallery-item').length) {
+                    $('.justified-gallery > p > .gallery-item').unwrap();
+                }
+                $('.justified-gallery').justifiedGallery();
+            }
+        });</script><div id="outdated"><h6>Your browser is out-of-date!</h6><p>Update your browser to view this website correctly.&amp;npsb;<a id="btnUpdateBrowser" href="http://outdatedbrowser.com/">Update my browser now </a></p><p class="last"><a href="#" id="btnCloseUpdateBrowser" title="Close">×</a></p></div><script src="https://cdnjs.loli.net/ajax/libs/outdated-browser/1.1.5/outdatedbrowser.min.js" defer></script><script>window.addEventListener("load", function () {
+            outdatedBrowser({
+                bgColor: '#f25648',
+                color: '#ffffff',
+                lowerThan: 'object-fit' // display on IE11 or below
+            });
+        });</script><script data-pjax src="/js/main.js" defer></script><div class="searchbox"><div class="searchbox-container"><div class="searchbox-header"><div class="searchbox-input-container"><input class="searchbox-input" type="text" placeholder="想要查找什么..."></div><a class="searchbox-close" href="javascript:;">×</a></div><div class="searchbox-body"></div></div></div><script data-pjax src="/js/insight.js" defer></script><script data-pjax>document.addEventListener('DOMContentLoaded', function () {
+            loadInsight({"contentUrl":"/content.json"}, {"hint":"想要查找什么...","untitled":"(无标题)","posts":"文章","pages":"页面","categories":"分类","tags":"标签"});
+        });</script></body></html>
