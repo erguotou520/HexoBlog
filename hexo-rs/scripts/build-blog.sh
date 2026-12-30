@@ -8,7 +8,7 @@
 # output_dir defaults to <repo_root>/public (relative paths resolve against repo root).
 #
 # Env:
-#   HEXO_RS_VERSION  release version to download (default: 0.1.0)
+#   HEXO_RS_VERSION  release version to download (default: 0.1.1)
 #   HEXO_RS_REPO     GitHub owner/repo hosting the release (default: erguotou520/HexoBlog)
 
 set -euo pipefail
@@ -21,7 +21,7 @@ if [[ "$OUT_DIR" != /* ]]; then
   OUT_DIR="$ROOT_DIR/$OUT_DIR"
 fi
 
-HEXO_RS_VERSION="${HEXO_RS_VERSION:-0.1.0}"
+HEXO_RS_VERSION="${HEXO_RS_VERSION:-0.1.1}"
 HEXO_RS_REPO="${HEXO_RS_REPO:-erguotou520/HexoBlog}"
 
 case "$(uname -s)-$(uname -m)" in
